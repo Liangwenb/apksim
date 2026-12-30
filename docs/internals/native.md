@@ -5,6 +5,12 @@ code comment cites as `AGENTS.md "Name"` is in one of these files: AGENTS.md's i
 
 ## Code notes
 - `ElfLoader`, `Natives`: load the APK's arm64 `.so` files through `native/`.
+- On Apple Silicon, `load_in` refuses one GNU build ID of `libagora_ai_noise_suppression_extension.so` before mapping
+  it. Its constructor at 0x29d5a4 uses the platform register x18 for an address. At 0x29d5c8 it was zero and
+  `ldr q4, [x18, #0xcd0]` crashed the JVM. Returning a load error lets the SDK's `safeLoadLibrary` return -1 for
+  that optional effect. The RTC and video decoder libraries still loaded in an app. A build that reserves x18
+  (`-ffixed-x18`) is the fix for the library. The loader does not emulate x18. `scripts/native-irelative-check.sh`
+  exercises the refusal and a different build ID under the same name with the constructor fixture.
 - `ApplicationInfo.nativeLibraryDir` (and `nativeLibraryRootDir`) is the folder the libraries are extracted to
   (`ShadowSimPackageParser` for the launch's own APK, `ElfLoader.libraryDir`), extracted when the package is parsed,
   before the Application exists. Robolectric left it null: SoLoader (React Native) makes a `File` of it in

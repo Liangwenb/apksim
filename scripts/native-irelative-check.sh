@@ -19,6 +19,22 @@ for mode in indirect packed; do
   echo "ok: $mode relocations"
 done
 
+# 用相同文件名、不同构建 ID 验证只拒绝会在初始化时丢失 x18 的版本。
+extension="$out/libagora_ai_noise_suppression_extension.so"
+# 给已有的构造函数测试库写入指定的 GNU build ID。
+build_extension_fixture() {
+  "$bin/aarch64-linux-android29-clang" -O2 -nostdlib -fPIC -shared -Wl,-z,max-page-size=16384 \
+    -Wl,--build-id=0x"$1" "$src/irelativefixture.c" -o "$extension"
+}
+build_extension_fixture dac3a1238094a65f15bf2c9e9a1f04248b92e32b
+if "$out/check" work/runtime/libelfloader.dylib "$extension" 2>"$out/error"; then
+  echo "expected the incompatible build to be refused" >&2
+  exit 1
+fi
+grep 'libagora_ai_noise_suppression_extension.so.*x18' "$out/error"
+build_extension_fixture dac3a1238094a65f15bf2c9e9a1f04248b92e32c
+"$out/check" work/runtime/libelfloader.dylib "$extension"
+
 # On a 16 KB Mac, a GOT slot in the code page must be refused before any resolver runs.
 # NDK 29 at -O2 folds the constant IFUNC call to "return 23", leaving no relocation to reject.
 "$bin/aarch64-linux-android29-clang" -O0 -nostdlib -fPIC -shared -DSHARED_PAGE \

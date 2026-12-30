@@ -204,6 +204,10 @@ Apps targeting any `targetSdk` run on Android 17, with `targetSdk`-gated compati
 **ABI &amp; 16 KB page alignment on macOS**
 
 Libraries must match the host CPU (`arm64-v8a` on Apple Silicon & arm64 Linux; `x86_64` on x86_64 Linux). When an APK has a library for another CPU only, the log and the exit line name the ABIs it has. On macOS, 4 KB-aligned libraries (pre-NDK r27) fail with a catchable `UnsatisfiedLinkError` if writable `.data`/`.bss` shares a 16 KB page with executable code. Rebuild for 16 KB pages, or use `--skip-library NAME` / experimental `--move-shared-data`.
+
+On Apple Silicon, apksim skips one build of Agora's optional AI noise suppression extension (GNU build ID
+`dac3a1238094a65f15bf2c9e9a1f04248b92e32b`). Its initializer uses the reserved register `x18` and can crash
+the process. To use this effect, supply a build compiled with `-ffixed-x18`.
 </div>
 <div class="sim-card" markdown>
 <div class="sim-card-label">Native graphics &amp; C shim</div>

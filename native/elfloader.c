@@ -23,6 +23,7 @@
 
 #define PT_LOAD 1
 #define PT_DYNAMIC 2
+#define PT_NOTE 4
 #define PT_TLS 7
 #define PT_GNU_RELRO 0x6474e552
 // Error messages name the APK entry a library came from, so it is clear which dependency brought it.
@@ -1299,6 +1300,22 @@ static Module *load_in(uint64_t space, const char *path, char *err, size_t errle
   for (int i = 0; i < phnum; i++) {
     if (ph[i].type == PT_LOAD && ph[i].vaddr + ph[i].memsz > max_va) max_va = ph[i].vaddr + ph[i].memsz;
     if (ph[i].type == PT_DYNAMIC) dyn = &ph[i];
+#if defined(__APPLE__) && defined(__aarch64__)
+    // 这个版本的 Agora AI 降噪扩展用 macOS 保留的 x18 跨指令保存地址。构造函数可能读到
+    // 空地址并终止 JVM。在映射前按 GNU build ID 拒绝该版本，让 SDK 走可选扩展缺失的分支。
+    if (ph[i].type == PT_NOTE && ph[i].offset <= (uint64_t)st.st_size && ph[i].filesz <= st.st_size - ph[i].offset) {
+      // ELF note 头（名称长度、数据长度、类型）、GNU 名称和 20 字节构建 ID。
+      static const uint8_t bad_note[] = {
+          4,0,0,0, 20,0,0,0, 3,0,0,0, 'G','N','U',0,
+          0xda,0xc3,0xa1,0x23,0x80,0x94,0xa6,0x5f,0x15,0xbf,0x2c,0x9e,0x9a,0x1f,0x04,0x24,0x8b,0x92,0xe3,0x2b};
+      if (memmem(file + ph[i].offset, ph[i].filesz, bad_note, sizeof bad_note)) {
+        close(fd);
+        munmap(file, st.st_size);
+        snprintf(err, errlen, APK_ENTRY ": this build uses x18, reserved on macOS. Rebuild with -ffixed-x18", base_name);
+        goto done;
+      }
+    }
+#endif
   }
 #ifdef __APPLE__
   size_t page = 16384;
