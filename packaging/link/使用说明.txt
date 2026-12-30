@@ -1,0 +1,50 @@
+apksim-link 0.109.0  ·  Apple 芯片 Mac
+======================================
+
+适用环境
+  Apple 芯片（M 系列），运行库的最低部署目标为 macOS 15。
+  已内置 Java 和 apksim。普通启动无需另装 Homebrew、Android Studio 或 JDK。
+  请自备可信的 .apk 文件。带原生库的应用应包含 arm64-v8a。
+  默认授予模拟环境中 APK 声明的可授予运行时权限，包括相机、麦克风和通知。
+  macOS 自身的隐私权限仍由系统管理。请只运行可信的 APK。
+
+直接使用
+  1. 建议在下载目录用 macOS 归档实用工具完整解压，保留整个文件夹。
+  2. 双击「启动.command」，首次选择 APK。
+  3. 下次双击会打开上次选的文件。移动文件后会重新弹出选择框。
+  4. 想切换应用时，双击「更换 APK.command」。
+  在终端也可进入解压目录后运行 ./apksim-link 或 ./apksim-link --select。
+
+安装终端命令（可选，适用于默认 zsh）
+  双击「安装命令.command」，完成后打开一个新的终端窗口。
+  安装脚本将工具复制到 ~/.local/share/apksim-link-portable，并在
+  ~/.local/bin 创建 apksim-link。若该目录不在 PATH，会给 .zshrc
+  追加一行带 # apksim-link 标记的路径配置。不会覆盖同名工具。
+  安装完成后可移走解压目录。请把 APK 存放在其他固定位置。
+
+  apksim-link                             运行上次所选 APK
+  apksim-link --select                    换一个 APK
+  apksim-link "$HOME/Downloads/demo.apk"   运行并记住指定 APK
+  apksim-link --permissions ask "$HOME/Downloads/demo.apk"
+                                          这一次按需询问权限
+  apksim-link --help                      查看帮助
+
+数据和兼容性
+  选择记录在 ~/Library/Application Support/apksim-link/last-apk，仅记录路径。
+  应用数据沿用同一 macOS 用户下 apksim 的默认数据目录。
+  这个压缩包不含业务 APK、登录记录或项目代码。部分应用依赖的系统服务、
+  编解码器或原生接口仍可能不可用。该构建未经 Apple 公证。
+  如果 macOS 阻止打开，请先向发件人核对文件来源和 SHA-256，遵守设备管理策略。
+
+卸载命令
+  退出程序，移除本次安装的 ~/.local/bin/apksim-link 和
+  ~/.local/share/apksim-link-portable。若安装时新增了 PATH 行，且其他工具
+  不再依赖该行，可以从 .zshrc 移除带 # apksim-link 标记的那一行。
+  如需忘记默认 APK，仅删除上面的 last-apk 文件。不要删除其他应用数据。
+
+来源
+  基于 https://github.com/aglose/apksim 的 v0.109.0 制作的非官方兼容版。
+  启动器设置 1 GiB JVM 堆上限和模拟运行时权限。修改的 apksim.jar 支持
+  显示 Toast 和 PAG 位图回退，libelfloader.dylib 包含 PAG 和 JNI 字符串兼容修复。
+  修改内容见 runtime/link.patch。上游许可和声明见 runtime/LICENSE、
+  runtime/NOTICE、runtime/THIRD-PARTY-NOTICES.md 和 runtime/licenses。

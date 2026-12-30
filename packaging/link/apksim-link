@@ -1,0 +1,45 @@
+#!/bin/bash
+set -eu
+root="$(cd -P "$(dirname "$0")" && pwd)"
+if [[ $(uname -s) != Darwin || $(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || true) != 1 ]]; then
+  echo "此版本仅适用于 Apple 芯片的 Mac。" >&2
+  exit 1
+fi
+if [[ ! -x "$root/runtime/work/jre/bin/java" || ! -x "$root/runtime/apksim" ]]; then
+  echo "缺少运行环境，请用 macOS 归档实用工具完整解压后再运行。" >&2
+  exit 1
+fi
+config="$HOME/Library/Application Support/apksim-link"
+last="$config/last-apk"
+case "${1:-}" in
+  -h|--help)
+    printf '%s\n' 'apksim-link               运行上次选择的 APK，首次启动时选择文件' \
+      'apksim-link --select      重新选择 APK' \
+      'apksim-link "/路径/应用.apk"  运行并记住指定 APK' \
+      'apksim-link --permissions ask "/路径/应用.apk"  本次按需询问权限'
+    exit 0 ;;
+  --version) echo 'apksim-link 0.109.0 (macOS arm64)'; exit 0 ;;
+esac
+if [[ $# == 0 || ( $# == 1 && "$1" == --select ) ]]; then
+  apk=""
+  if [[ $# == 0 && -r "$last" ]]; then IFS= read -r apk < "$last" || apk=""; fi
+  if [[ ! -f "$apk" || ! -r "$apk" ]]; then
+    apk="$(/usr/bin/osascript "$root/choose.applescript")"
+    [[ -n "$apk" ]] || exit 0
+  fi
+  set -- "$apk"
+fi
+if [[ $# == 1 && "$1" != -* ]]; then
+  apk="$1"
+  if [[ ! -f "$apk" || ! -r "$apk" || "$apk" != *.[aA][pP][kK] || "$apk" == *$'\n'* ]]; then
+    echo "请选择可以读取的 .apk 文件。" >&2
+    exit 2
+  fi
+  if [[ "$apk" != /* ]]; then apk="$PWD/$apk"; fi
+  if [[ ! -r "$last" || "$(cat "$last")" != "$apk" ]]; then
+    (umask 077; mkdir -p "$config"; temp="$(mktemp "$config/.apk.XXXXXXXX")"; printf '%s\n' "$apk" > "$temp"; mv -f "$temp" "$last")
+  fi
+  set -- "$apk"
+fi
+export APKSIM_NO_TRAIN=1 APKSIM_STANDBY=0 APKSIM_NO_PIN=1
+exec "$root/runtime/apksim" --permissions grant --jvm -Xmx1024m "$@"

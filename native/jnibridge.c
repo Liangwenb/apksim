@@ -22,6 +22,7 @@ uint64_t aapcs_gr(void *v);
 double aapcs_fp(void *v);
 
 const struct JNINativeInterface_ *jni_orig;
+#include "jniutf.h"
 static jvmtiEnv *jvmti;
 static JavaVM *vm;
 
@@ -473,6 +474,7 @@ static void install_table(JNIEnv *env, jclass cls) {
   copy->CallObjectMethodA = s_call_object_method_a;
   copy->CallNonvirtualObjectMethodA = s_call_nonvirtual_object_method_a;
   copy->RegisterNatives = s_register_natives;
+  copy->NewStringUTF = s_new_string_utf;
   jni_load_install(env, copy);
   jni_classes_install(env, cls, copy);
   (*jvmti)->SetJNIFunctionTable(jvmti, copy);

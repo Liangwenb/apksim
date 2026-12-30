@@ -1,3 +1,41 @@
+# apksim-link · macOS Apple Silicon
+
+[下载 macOS 压缩包](https://github.com/Liangwenb/apksim/releases/latest/download/apksim-link-0.109.0-macos-arm64.zip) · [版本记录与校验值](https://github.com/Liangwenb/apksim/releases) · [使用说明](packaging/link/使用说明.txt)
+
+基于 [aglose/apksim v0.109.0](https://github.com/aglose/apksim/tree/v0.109.0) 的非官方兼容版，适用于 Apple 芯片 Mac，部署目标为 macOS 15。发行包内置 Java，需自备可信 APK。含原生库的应用应提供 `arm64-v8a`。
+
+1. 在下载目录解压，双击 **启动.command** 选择 APK。下次启动会打开上次选择的文件。
+2. 双击 **更换 APK.command** 可重新选择。
+3. 如需终端命令，双击 **安装命令.command**，再打开新的终端窗口。
+
+```bash
+apksim-link
+apksim-link --select
+apksim-link "$HOME/Downloads/demo.apk"
+```
+
+**权限提示**　默认授予 APK 声明的可授予运行时权限，包括相机、麦克风和通知。只运行可信 APK。如需逐项询问，可执行 `apksim-link --permissions ask "$HOME/Downloads/demo.apk"`。发行包未经 Apple 公证。
+
+### 兼容改动
+
+- 启动器将 JVM 最大堆设为 1 GiB，避免部分 IM SDK 将堆大小转换为 32 位整数时溢出。
+- 对 Android 原生库传给 `NewStringUTF` 的四字节 UTF-8 字符进行转换，避免含 emoji 的 JSON 损坏。
+- PAG 对特定硬件缓冲区回退到普通位图。部分依赖 MediaCodec 的视频素材仍可能无法播放。
+- 为普通和自定义 Toast 增加可见窗口，支持对话框上方显示、取消和超时移除。
+
+### 从源码打包
+
+在 Apple 芯片 Mac 上安装 Xcode 命令行工具与 Python 3，在不含空格的仓库路径下执行以下命令。生成的 ZIP 和 SHA-256 文件位于 `dist/`。
+
+```bash
+MACOSX_DEPLOYMENT_TARGET=15.0 scripts/setup.sh --no-train
+scripts/package-link.sh
+```
+
+以下为上游项目说明，其中 Homebrew 安装命令指向上游版本。
+
+---
+
 # [![apksim — Run and test Android apps without an emulator. Supports Jetpack Compose, React Native and Flutter. The Compose sample is shown in dark and light mode.](website/assets/showcase/apksim.webp)](https://apksim.dev/latest/)
 
 <p align="center">

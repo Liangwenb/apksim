@@ -174,10 +174,17 @@ static jobject hb_to_java(JNIEnv *env, HwBuffer *b) {
   return threw(env) ? NULL : java;
 }
 
+// PAG 使用可读写且可作渲染目标的 RGBA 缓冲。模拟器只上传纹理，无法将 GPU 结果写回原缓冲。
+static int needs_bitmap_fallback(const BufferDesc *d) {
+  // 0x333 表示 CPU 频繁读写、GPU 采样和颜色输出，其他用途保持原样。
+  return d->format == 1 && d->layers == 1 && d->usage == 0x333;
+}
+
 static int hb_allocate(const BufferDesc *d, HwBuffer **out) {
   JNIEnv *env = env_for_call();
   if (!d || !out) return -EINVAL;
   *out = NULL;
+  if (needs_bitmap_fallback(d)) return -EINVAL;
   if (!env) return -ENOMEM;
   jlongArray of = (*env)->NewLongArray(env, 7);
   if (!of) return threw(env), -ENOMEM;
@@ -299,7 +306,7 @@ static int hb_get_id(const HwBuffer *b, uint64_t *id) {
 }
 
 static int hb_is_supported(const BufferDesc *d) {
-  return d && d->width && d->height && d->layers && d->width <= 16384 && d->height <= 16384 &&
+  return d && !needs_bitmap_fallback(d) && d->width && d->height && d->layers && d->width <= 16384 && d->height <= 16384 &&
          (bytes_per_pixel(d->format) || d->format == FORMAT_YCBCR_420_888);
 }
 

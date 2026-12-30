@@ -31,6 +31,15 @@ public class ShadowSimBitmap extends ShadowNativeBitmap {
     if ((usage & HardwareBuffer.USAGE_PROTECTED_CONTENT) != 0) {
       throw new IllegalArgumentException("Bitmap is not compatible with protected buffers");
     }
+    // PAG 先包装缓冲再写入像素。模拟器只能复制当前空帧，返回 null 让 PAG 使用普通位图。
+    if (usage == (HardwareBuffer.USAGE_CPU_READ_OFTEN | HardwareBuffer.USAGE_CPU_WRITE_OFTEN
+        | HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+        && buffer.getFormat() == HardwareBuffer.RGBA_8888 && buffer.getLayers() == 1
+        && StackWalker.getInstance().walk(frames -> frames.anyMatch(f -> f.getClassName().startsWith("org.libpag.")))) {
+      // 仅处理 PAG 新建的临时缓冲，它在回退到普通位图后不会再关闭这块缓冲。
+      buffer.close();
+      return null;
+    }
     GraphicFrame frame = ShadowSimHardwareBuffer.frame(buffer);
     Bitmap copy = frame == null ? null : frame.bitmap();
     if (copy == null) return null;
