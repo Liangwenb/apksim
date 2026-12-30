@@ -759,8 +759,10 @@ final class Catalog {
   }
 
   private static String clean(String name) {
-    String clean = name == null || name.isBlank() ? "upload.apk" : name.replaceAll("[^A-Za-z0-9._ -]", "_");
-    return clean.length() > 80 ? clean.substring(0, 80) : clean;
+    // 名称只用于显示，实际存储路径由内容哈希决定。保留汉字，仍然过滤换行和路径分隔符。
+    String clean = name == null || name.isBlank() ? "upload.apk" : name.replaceAll("[^A-Za-z0-9\\p{IsHan}._ -]", "_");
+    // 按 Unicode 码点截断，避免把扩展汉字拆成两个无效字符。
+    return clean.codePointCount(0, clean.length()) > 80 ? clean.substring(0, clean.offsetByCodePoints(0, 80)) : clean;
   }
 
   /** Moves a stored file into place by its content hash and publishes `id` for it. */

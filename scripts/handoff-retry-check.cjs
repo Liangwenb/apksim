@@ -2,6 +2,10 @@
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const path = require("node:path");
+// 与服务端一致，先载入页面共用的语言脚本，再执行被测的页面代码。
+const language = require("node:fs").readFileSync(path.join(__dirname,
+  "../runtime/src/main/resources/dev/apksim/serve/language.js"), "utf8");
+
 const html = require("node:fs").readFileSync(path.join(__dirname,
   "../runtime/src/main/resources/dev/apksim/serve/serve.html"), "utf8");
 const page = html.split("<script>")[1].split("</script>")[0];
@@ -37,7 +41,7 @@ function tab(serverSkew = 0, sample = "awake") {
       this.onclose?.();
     }
   }
-  const env = { $, URLSearchParams, WebSocket: Socket, location: {protocol: "https:", host: "example.invalid"},
+  const env = { navigator: {language: "en"}, $, URLSearchParams, WebSocket: Socket, location: {protocol: "https:", host: "example.invalid"},
     base: "/sim/", withToken: s => s, state: {app: "a"}, startedApp: "a", ws: null, ended: false,
     now: () => time - performanceLag, Date: {now: () => time + wallShift},
     setTimeout(fn, ms) { const job = {fn, at: time + ms}; timers.add(job); return job; },
@@ -47,7 +51,7 @@ function tab(serverSkew = 0, sample = "awake") {
     videoCodecList: () => "", skinFor: noop, opusOk: false, opusClose: noop, versionButton: noop,
     resetPlayout: noop, socketClosed: noop, inWindow: noop, dropHold: noop, closeDecoder: noop,
     offerAppDevice: noop, fit: noop, pref: noop, getMacWait: noop };
-  const api = vm.runInNewContext('"use strict"; let mode, onHome, shareKey, attaching;\n' + script +
+  const api = vm.runInNewContext('"use strict"; let mode, onHome, shareKey, attaching;\n' + language + script +
     '\n({openSocket, syncClock, restartOnServer, start, stop, frameRtt: () => bestRtt})', env);
   const last = () => sockets.at(-1);
   const query = () => new URL(last().url).searchParams;

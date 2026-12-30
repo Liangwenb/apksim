@@ -330,6 +330,9 @@ def main():
 
     evil = WS(url, "/ws?app=x", {"Origin": "http://evil.example", **({"Cookie": "apksim_token=" + token} if token else {})})
     check(evil.status == 403, f"cross-origin WebSocket refused ({evil.status})")
+    check(b"/*apksim:language*/" not in page and "选择应用".encode() in page, "serve inlines its Chinese UI")
+    compare_status, compare_page = http(url, "/?compare=A,B", token)
+    check(compare_status == 200 and "画面差异".encode() in compare_page, "compare inlines its Chinese UI")
     if a.allow_origin:
         friend = WS(url, "/ws?app=x", {"Origin": a.allow_origin, **({"Cookie": "apksim_token=" + token} if token else {})})
         check(friend.status == 101, f"a WebSocket from an --allow-origin page is accepted ({friend.status})")
@@ -359,13 +362,13 @@ def main():
         reply = s.recv(200)
         check(b" 413 " in reply, "an upload over the limit is refused: " + reply.split(b"\r\n")[0].decode())
         s.close()
-    # A name outside Latin-1 travels URL-encoded (as the page sends it) and is kept in a plain-ASCII form.
+    # A Chinese display name travels URL-encoded and survives the upload without becoming a storage path.
     tiny = io.BytesIO()
     with zipfile.ZipFile(tiny, "w") as z:
         z.writestr("AndroidManifest.xml", b"")
     status, body = http(url, "/api/upload", token, data=tiny.getvalue(),
                         headers={"X-Filename": urllib.parse.quote("测试 build.apk")})
-    check(status == 200 and json.loads(body).get("name", "").endswith(" build.apk"),
+    check(status == 200 and json.loads(body).get("name") == "测试 build.apk",
           f"an upload named outside Latin-1 is stored ({status} {body[:60]!r})")
     status, _ = http(url, "/api/upload", token, data=b"not a zip file", headers={"X-Filename": "x.apk"})
     check(status == 400, f"an upload that is not an APK is refused ({status})")

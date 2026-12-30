@@ -10,6 +10,15 @@ at 760 px and narrower. Keep the Start and Stop buttons together when the header
 and embedded pages when changing the layout, including `controls=0`. The image in the README and on the site
 comes from the running page (scripts-docs-ci.md).
 
+Serve inlines `language.js` into both pages after assembling the report panel. It translates static text nodes and
+accessibility attributes once, before app data arrives. Dynamic labels use `tr`. Progress and end messages go through
+`sessionMessage` for display only, so retries still see the original protocol text. The page's `lang` parameter never
+sets the session's `locale`. Upload names keep Han characters (80 code points at most), while files still use the
+content hash. `scripts/serve-language-check.cjs` checks language selection and messages. `scripts/serve-check.py`
+checks the assembled pages and a Chinese upload name. Exit messages keep the original exception class and details.
+When an APK fails on its first native call, check the installation's `work/runtime/libelfloader.dylib` on macOS.
+Serve starts its own children, so a runtime override used only by a direct-launch wrapper does not apply.
+
 `./apksim serve [--port 8080] [--bind ADDR] [--token FILE] [--max 4] [--idle 600] [--apps DIR|FILE]... [--max-upload MB] [--allow-share]`:
 an HTTP server whose page (one self-contained file) runs a listed or uploaded APK per tab and streams it; docs/serve.md
 is the spec, the security model and the measurements. Each tab is an ordinary launch (`--headless --fresh --control

@@ -73,6 +73,7 @@ CHECKS = [
     ("locale settle with no slot", ["scripts/check-launch-locale.sh", "--settle-missing-slot"]),
     ("Data slot namespaces", [sys.executable, "scripts/check-data-slots.py"]),
     ("Launch selection check", ["scripts/launch-priority-check.sh"]),
+    ("Serve page language", ["node", "scripts/serve-language-check.cjs"]),
     ("Handoff retry in the tab", ["node", "scripts/handoff-retry-check.cjs"]),
     ("Session report isolation and Beam recording route", ["node", "scripts/report-isolation-check.cjs"]),
     ("Handoff restore check", ["scripts/check-handoff-restore.sh"]),

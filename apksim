@@ -237,9 +237,92 @@ refuse_engine() {
   done
   return 0
 }
+# 仅帮助和 serve 需要识别界面语言。普通 APK 启动不查询系统设置，也不改变 Android 的 locale。
+case "${1:-}" in
+  -h|--help|serve)
+    # 显式选择优先，其次按终端消息区域设置选择语言。
+    for ui_lang in "${APKSIM_LANG:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+      case "$ui_lang" in ""|C.UTF-8|UTF-8) continue ;; *) break ;; esac
+    done
+    # Finder 和部分终端只提供通用 UTF-8 编码，此时读取 macOS 的首选语言。
+    if [[ "$OS" == Darwin && ( -z "$ui_lang" || "$ui_lang" == C.UTF-8 || "$ui_lang" == UTF-8 ) ]]; then
+      ui_lang="$(/usr/bin/defaults read -g AppleLanguages 2>/dev/null || true)"
+      ui_lang="${ui_lang#*(}"
+      ui_lang="${ui_lang%%,*}"
+      ui_lang="${ui_lang//[[:space:]\")]/}"
+    fi
+    case "$ui_lang" in [zZ][hH]|[zZ][hH][_.-]*) ui_lang=zh ;; *) ui_lang=en ;; esac ;;
+esac
 case "${1:-}" in
   --version) if [[ -f "$ROOT/work/release" ]]; then echo "apksim $(< "$ROOT/work/release")"; else echo "apksim (source checkout $ROOT)"; fi; exit 0 ;;
   -h|--help)
+    if [[ "$ui_lang" == zh ]]; then
+      cat <<'EOF'
+用法：apksim [选项] APP.apk      支持 .apks、.xapk、.apkm 和拆分 APK 目录
+      apksim serve [--port N] [--bind ADDR] [--token FILE] [--max N] [--idle S] [--apps DIR|FILE]...
+                                    在浏览器中运行应用，执行 apksim serve --help 查看详细用法
+      apksim beam [--port N] [--max N]    在本机运行浏览器会话，使用 beam saved 或 beam run ID 查看或打开已保存的会话
+      apksim --instrument TEST.apk [-e KEY VALUE]... APP.apk    运行设备测试
+      apksim os --shared-jvm TRUSTED_DIR   实验性共享 JVM 桌面（仅限源码环境）
+      apksim os --headless APP.apk PEER.apk [THIRD.apk]    按需启动其他应用
+      apksim os [--window front|background] [--control PORT|auto] APP.apk [APP.apk...]    在同一窗口内切换应用
+      apksim skin add|list|show|preview|remove|export    管理设备外观
+      apksim map CRAWL_DIR [--site DIR|--file FILE.html]    生成应用页面地图
+      apksim replay [--apk APK] [--live-network] [OPTIONS] BUNDLE.apkrec    回放录制
+      apksim rec secrets [on|off|list|forget ID|all]    管理回放时单独保存的密码
+      apksim --prepare [--instrument TEST.apk] APP.apk    只准备缓存
+      apksim --version | --train | --stop-standbys    查看版本、训练启动缓存或停止待命进程
+      apksim config set|add [NAME] OPTION...    保存启动参数，使用 --config NAME 加载
+      apksim config show|rm|path [NAME]    省略名称时使用默认配置，--no-defaults 跳过默认配置
+      apksim config list    列出配置
+      apksim finder install [--default]|remove|status    从访达打开 APK
+      apksim avd install [--name N] [--device D] [--config C] APP.apk | uninstall N | list | status [N]
+                                    管理 Android Studio 设备管理器中的虚拟设备
+      apksim use [X.Y.Z|latest|default]    切换本机版本
+      apksim gles [status|install|remove]    管理 OpenGL ES 库
+      apksim maestro APP.apk FLOW.yaml    以无窗口模式运行 Maestro
+      apksim compat [--json] [--check] APP.apk    检查兼容性，--check 检出可能阻塞启动的问题时返回 3
+      apksim inspect [optional|on|off]    设置网络检查权限并重启 beam 代理
+
+常用选项
+  --device NAME|WxH[@density]    设备名称或尺寸（dp，密度 0.75–4），例如 phone、foldable、tablet、desktop、tv
+  --fold open|half|closed        折叠屏初始状态
+  --skin NAME                    使用指定的设备外观及设备配置
+  --activity PKG/.Act            启动指定 Activity
+  --no-activity                  只启动进程
+  --launcher                     在手表上启用表盘和应用列表
+  --processes one|declared       运行单进程或按清单声明启动多进程
+  --peer OTHER.apk               在同一设备加入其他应用，可多次指定
+  --appearance dark|light, --locale xx-YY, --timezone ZONE, --font-scale N    外观、设备语言、时区和字体缩放
+  --engine apksim|droidsim       选择运行引擎
+  --control PORT|auto            控制端口
+  --control-token-file FILE      控制通道认证令牌文件
+  --no-relaunch-on-exit          应用退出时不重新启动
+  --adb PORT|auto|emulator       通过 adb 连接设备
+  --avd NAME --avd-path DIR      指定 Android Studio 虚拟设备
+  --avd-wipe ID                  对应虚拟设备的数据清除标识
+  --headless, --window canvas|front|nofocus|background|minimized|hidden    无窗口运行或指定窗口模式
+  --uia classic|engine|adaptive  选择设备测试使用的 UiAutomator 实现
+  --float-on-top                 窗口置顶
+  --network record|replay FILE, --network-profile offline|3g|lossy    网络录制、回放和网络环境模拟
+  --ui-inspect names,recompositions,attributes    启动时开启界面检查
+  --record-profile FILE, --record-startup-profile FILE    录制性能配置
+  --rec CHANNELS                 录制 input,logcat,net,db,screen 或 all
+  --rec-window S, --rec-checkpoint S    录制保留时长和检查点间隔（秒）
+  rec view [FILE]                打开录制或失败报告
+  --no-network, --no-sandbox, --fresh, --debug PORT, --jvm OPTION
+  --timeout SEC                  超时返回 124，--anr-timeout N 设置无响应超时（默认 5 秒，0 关闭）
+  --header "NAME: VALUE", --netrc    从网址启动时使用请求头或 ~/.netrc
+  --skip-library NAME            跳过指定原生库，可多次指定
+  --move-shared-data             macOS 实验性支持加载 4 KB 对齐的原生库
+  --plugin FILE.jar              加载可信的本地服务插件，可多次指定
+  --experimental-gms-location    启用实验性 Google 融合定位支持
+
+终端语言可用 APKSIM_LANG=zh 或 APKSIM_LANG=en 指定。网页跟随浏览器语言。
+完整说明见 https://github.com/aglose/apksim#devices-and-launch-options
+EOF
+      exit 0
+    fi
     cat <<'EOF'
 Usage: apksim [options] APP.apk      (or a set of splits: APP.apks, APP.xapk, APP.apkm, or a folder of APKs)
        apksim serve [--port N] [--bind ADDR] [--token FILE] [--max N] [--idle S] [--apps DIR|FILE]...
@@ -1420,7 +1503,7 @@ if [[ -n "${SERVE:-}" ]]; then
   # uploaded build and verifies its signers (a 180 MB APK: ~0.83 s a pass at C1, ~0.09 s with C2; ~4 MB more idle).
   # (apksim.runtime: Footprint's memory reading, before serve starts a standby, needs its library on the Mac.)
   exec "$JAVA" -XX:+UseSerialGC -Xmx256m -Dapksim.root="$ROOT" -Dapksim.state="$STATE" -Dapksim.runtime="$ROOT/work/runtime" \
-    -cp "$ROOT/work/apksim.jar" dev.apksim.serve.Serve "$@"
+    -Dapksim.uiLanguage="${ui_lang:-en}" -cp "$ROOT/work/apksim.jar" dev.apksim.serve.Serve "$@"
 fi
 # From here on this is an instance (rec secrets, replay's plan and serve are above): an app must not learn where the
 # key file is.

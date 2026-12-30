@@ -102,7 +102,7 @@ function resetInspectorUi() {
   $r("inspRows").replaceChildren();
   $r("inspSide").textContent = "–";
   $r("inspHint").textContent = "";
-  $r("inspCount").textContent = "none yet";
+  $r("inspCount").textContent = tr("none yet");
   drawRules([]);
 }
 function sessionInfo(i) {
@@ -113,7 +113,7 @@ function sessionInfo(i) {
   $r("inspectCard").classList.toggle("on", i.inspect === true);
   if (!i.inspect) {
     $r("insp").classList.remove("open");
-    $r("inspToggle").textContent = "Show requests";
+    $r("inspToggle").textContent = tr("Show requests");
   }
   // What a report holds of the last minutes: the recorder's input and log channels, on from the session's start.
   if (i.rec === true && params.get("report") !== "0") send("rec on input logcat");
@@ -167,7 +167,7 @@ async function recording(mine, live) {
   live();
   const id = await new Promise(done => {
     const t = setTimeout(() => { saved = null; done(null); }, 60000);
-    saved = (rid, err) => { clearTimeout(t); done(rid); if (err && ws === mine.ws && sid === mine.sid) say("recording: " + err); };
+    saved = (rid, err) => { clearTimeout(t); done(rid); if (err && ws === mine.ws && sid === mine.sid) say(tr("recording: ") + err); };
     send("rec save 300");
   });
   live();
@@ -200,7 +200,7 @@ function settings(hasFrame) {
 }
 $r("reportBtn").onclick = async () => {
   if (!ws || ws !== infoSock || !sid) {
-    say("wait for the session to start");
+    say(tr("wait for the session to start"));
     return;
   }
   const seq = ++reportSeq;
@@ -213,13 +213,13 @@ $r("reportBtn").onclick = async () => {
   // (Stop and Start, a move): a report never mixes two sessions' screenshot, settings, recording and requests.
   const mine = { ws, sid, info, exchanges: exchanges.slice(), settings: settings(hasFrame), note: $r("reportNote").value,
     png: hasFrame ? new Promise(done => canvas.toBlob(done, "image/png")) : Promise.resolve(null) };
-  const live = () => { if (ws !== mine.ws || sid !== mine.sid || seq !== reportSeq) throw new Error("the session ended or was replaced while the report was made"); };
+  const live = () => { if (ws !== mine.ws || sid !== mine.sid || seq !== reportSeq) throw new Error(tr("the session ended or was replaced while the report was made")); };
   // The issue page is opened now, while the click's permission to open a tab lasts, and pointed at the filled-in address once
   // the report is made; the link shown then is a fresh click for a browser that blocked it.
   const issueTab = mine.info && mine.info.issueUrl ? window.open("", "_blank") : null;
   if (issueTab) try { issueTab.opener = null; } catch (e) { /* cross-origin already */ }
   try {
-    say($r("reportRec").checked ? "saving the recording…" : "making the report…");
+    say($r("reportRec").checked ? tr("saving the recording…") : tr("making the report…"));
     const files = [], enc = new TextEncoder(), note = mine.note;
     files.push(["note.txt", enc.encode(note + "\n")]);
     files.push(["settings.json", enc.encode(JSON.stringify(mine.settings, null, 2) + "\n")]);
@@ -240,9 +240,9 @@ $r("reportBtn").onclick = async () => {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     const omitted = [];
-    if (!png) omitted.push("without a screenshot: no frame from this session yet");
-    if (!rec) omitted.push($r("reportRec").checked ? "without a recording: none could be saved" : "without the recording, as asked");
-    say("downloaded " + name + (omitted.length ? " (" + omitted.join("; ") + ")" : ""));
+    if (!png) omitted.push(tr("without a screenshot: no frame from this session yet"));
+    if (!rec) omitted.push($r("reportRec").checked ? tr("without a recording: none could be saved") : tr("without the recording, as asked"));
+    say(tr("downloaded ") + name + (omitted.length ? " (" + omitted.join("; ") + ")" : ""));
     // The reviewer's own browser opens the tracker's new-issue page; the zip is attached there by hand. Nothing is posted from here.
     if (mine.info && mine.info.issueUrl) {
       const first = note.split("\n")[0].trim().slice(0, 100) || "Problem in " + mine.info.app;
@@ -254,13 +254,13 @@ $r("reportBtn").onclick = async () => {
       if (/^https:\/\//.test(href)) {
         if (issueTab) issueTab.location = href;
         const link = document.createElement("a");
-        link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Open the issue page";
+        link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = tr("Open the issue page");
         $r("reportHint").append(" · ", link);
       } else if (issueTab) issueTab.close();
     }
   } catch (e) {
     if (issueTab) try { issueTab.close(); } catch (e2) { /* gone */ }
-    if (seq === reportSeq) say("could not make the report: " + e.message);
+    if (seq === reportSeq) say(tr("could not make the report: ") + e.message);
   } finally {
     if (seq === reportSeq) btn.disabled = false;
   }
@@ -281,7 +281,7 @@ function netText(t) {
       else send("inspect rule list");  // a rule was added: the list as it is now
     } catch (e) { if (body === "ok") send("inspect rule list"); }
   } else if (kind === "x") {
-    $r("inspCount").textContent = "the inspector is not running in this app";
+    $r("inspCount").textContent = tr("the inspector is not running in this app");
   }
 }
 function push(e) {
@@ -289,9 +289,9 @@ function push(e) {
   if (exchanges.length > 300) exchanges.shift();
   drawRows();
 }
-const fmtBytes = n => n < 0 ? "unknown size" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B";
+const fmtBytes = n => n < 0 ? tr("unknown size") : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B";
 function drawRows() {
-  $r("inspCount").textContent = exchanges.length ? exchanges.length + " request" + (exchanges.length === 1 ? "" : "s") : "none yet";
+  $r("inspCount").textContent = exchanges.length ? exchanges.length + (chinese ? " 条请求" : exchanges.length === 1 ? " request" : " requests") : tr("none yet");
   if (rowsTimer) return;
   rowsTimer = setTimeout(() => {
     rowsTimer = 0;
@@ -310,11 +310,11 @@ function drawRows() {
         if (e.rule) s.classList.add("ruled");
         row.appendChild(s);
       });
-      row.title = "request " + fmtBytes(e.reqBytes) + ", response " + fmtBytes(e.respBytes) + (e.type ? ", " + e.type : "") + (e.rule ? ", answered by rule " + e.rule : "");
-      const pick = () => { selected = e.id; $r("inspSide").textContent = "loading…"; send("inspect detail " + e.id); drawRows(); };
+      row.title = tr("request ") + fmtBytes(e.reqBytes) + tr(", response ") + fmtBytes(e.respBytes) + (e.type ? ", " + e.type : "") + (e.rule ? tr(", answered by rule ") + e.rule : "");
+      const pick = () => { selected = e.id; $r("inspSide").textContent = tr("loading…"); send("inspect detail " + e.id); drawRows(); };
       row.onclick = pick;
       // Reachable by keyboard and announced as a button.
-      row.tabIndex = 0; row.setAttribute("role", "button"); row.setAttribute("aria-label", e.method + " " + e.url + ", status " + e.status + ", " + e.ms + " ms");
+      row.tabIndex = 0; row.setAttribute("role", "button"); row.setAttribute("aria-label", e.method + " " + e.url + tr(", status ") + e.status + ", " + e.ms + " ms");
       row.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } };
       return row;
     }));
@@ -322,27 +322,27 @@ function drawRows() {
   }, 100);
 }
 function bodyText(b64, cut) {
-  if (!b64) return "(none)";
+  if (!b64) return tr("(none)");
   const bin = atob(b64), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
   let text;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch (e) { return "(" + fmtBytes(bytes.length) + " of binary data)"; }
-  return text + (cut ? "\n… (cut at 256 KB)" : "");
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch (e) { return "(" + fmtBytes(bytes.length) + tr(" of binary data)"); }
+  return text + (cut ? "\n" + tr("… (cut at 256 KB)") : "");
 }
 function showDetail(d) {
   const hs = h => h.map(x => x[0] + ": " + x[1]).join("\n");
-  $r("inspSide").textContent = d.method + " " + d.url + "\n→ " + d.status + "\n\nRequest headers (secrets redacted as recordings do)\n" + hs(d.reqHeaders)
-    + "\n\nRequest body\n" + bodyText(d.reqBody, d.reqCut) + "\n\nResponse headers\n" + hs(d.respHeaders) + "\n\nResponse body\n" + bodyText(d.respBody, d.respCut);
+  $r("inspSide").textContent = d.method + " " + d.url + "\n→ " + d.status + "\n\n" + tr("Request headers (secrets redacted as recordings do)") + "\n" + hs(d.reqHeaders)
+    + "\n\n" + tr("Request body") + "\n" + bodyText(d.reqBody, d.reqCut) + "\n\n" + tr("Response headers") + "\n" + hs(d.respHeaders) + "\n\n" + tr("Response body") + "\n" + bodyText(d.respBody, d.respCut);
 }
 function drawRules(list) {
   if (!list) return;
   const box = $r("inspRules");
-  $r("inspBudget").textContent = info && info.inspectMaxRules ? "(" + list.length + " of " + info.inspectMaxRules + ")" : "";
+  $r("inspBudget").textContent = info && info.inspectMaxRules ? "(" + list.length + tr(" of ") + info.inspectMaxRules + ")" : "";
   box.replaceChildren(...list.map(r => {
     const row = document.createElement("div"); row.className = "rl";
     const s = document.createElement("span");
-    s.textContent = r.method + " " + r.pattern + " → " + (r.forward ? "forward to " + r.forward + (r.rebase ? " + the app's path" : "") : r.patch ? "patch the real answer" : r.status ? r.status + (r.bytes ? " (" + fmtBytes(r.bytes) + ")" : "") : "real answer") + (r.latencyMs ? " +" + r.latencyMs + " ms" : "") + (r.headers ? " · " + r.headers.length + " header" + (r.headers.length === 1 ? "" : "s") : "") + " · " + r.hits + " hit" + (r.hits === 1 ? "" : "s");
+    s.textContent = r.method + " " + r.pattern + " → " + (r.forward ? tr("forward to ") + r.forward + (r.rebase ? tr(" + the app's path") : "") : r.patch ? tr("patch the real answer") : r.status ? r.status + (r.bytes ? " (" + fmtBytes(r.bytes) + ")" : "") : tr("real answer")) + (r.latencyMs ? " +" + r.latencyMs + " ms" : "") + (r.headers ? " · " + r.headers.length + (chinese ? " 个响应头" : r.headers.length === 1 ? " header" : " headers") : "") + " · " + r.hits + (chinese ? " 次命中" : r.hits === 1 ? " hit" : " hits");
     s.title = s.textContent;
-    const b = document.createElement("button"); b.textContent = "Remove";
+    const b = document.createElement("button"); b.textContent = tr("Remove");
     b.onclick = () => send("inspect rule remove " + r.id);
     row.append(s, b); return row;
   }));
@@ -359,21 +359,21 @@ $r("inspAdd").onsubmit = e => {
     latency = $r("ruleLatency").value.trim() || "0", type = $r("ruleType").value.trim() || "-", body = $r("ruleBody").value,
     headers = $r("ruleHeaders").value.split("\n").map(l => l.trim()).filter(l => l).join("\n");
   $r("inspHint").textContent = "";
-  if (!/^[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]{1,300}$/.test(pattern)) { $r("inspHint").textContent = "a URL pattern: part of the address, * for anything, no spaces"; return; }
-  if (!/^(0|[2-5][0-9]{2})$/.test(status) || !/^[0-9]{1,5}$/.test(latency)) { $r("inspHint").textContent = "status 200-599 (or empty), latency in ms"; return; }
-  if (status === "0" && latency === "0") { $r("inspHint").textContent = "give a status, a latency, or both"; return; }
-  if (!/^(-|[A-Za-z0-9.+\/;=_-]{1,100})$/.test(type)) { $r("inspHint").textContent = "content type such as application/json"; return; }
-  if (new TextEncoder().encode(body).length > 524288) { $r("inspHint").textContent = "a body is at most 512 KB"; return; }
-  if (headers && !headers.split("\n").every(l => /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}:[\t\x20-\x7e]*$/.test(l))) { $r("inspHint").textContent = "headers are Name: value lines (printable ASCII)"; return; }
-  if (headers.length > 3000) { $r("inspHint").textContent = "a rule's headers are at most 2 KB"; return; }
+  if (!/^[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]{1,300}$/.test(pattern)) { $r("inspHint").textContent = tr("a URL pattern: part of the address, * for anything, no spaces"); return; }
+  if (!/^(0|[2-5][0-9]{2})$/.test(status) || !/^[0-9]{1,5}$/.test(latency)) { $r("inspHint").textContent = tr("status 200-599 (or empty), latency in ms"); return; }
+  if (status === "0" && latency === "0") { $r("inspHint").textContent = tr("give a status, a latency, or both"); return; }
+  if (!/^(-|[A-Za-z0-9.+\/;=_-]{1,100})$/.test(type)) { $r("inspHint").textContent = tr("content type such as application/json"); return; }
+  if (new TextEncoder().encode(body).length > 524288) { $r("inspHint").textContent = tr("a body is at most 512 KB"); return; }
+  if (headers && !headers.split("\n").every(l => /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}:[\t\x20-\x7e]*$/.test(l))) { $r("inspHint").textContent = tr("headers are Name: value lines (printable ASCII)"); return; }
+  if (headers.length > 3000) { $r("inspHint").textContent = tr("a rule's headers are at most 2 KB"); return; }
   send("inspect rule add " + method + " " + pattern + " " + status + " " + latency + " " + type + " " + (body ? b64(body) : "-") + (headers ? " " + b64(headers) : ""));
   $r("rulePattern").value = "";
 };
 $r("inspClear").onclick = () => send("inspect rule clear");
-$r("inspClose").onclick = () => { $r("insp").classList.remove("open"); $r("inspToggle").textContent = "Show requests"; };
+$r("inspClose").onclick = () => { $r("insp").classList.remove("open"); $r("inspToggle").textContent = tr("Show requests"); };
 $r("inspToggle").onclick = () => {
   const open = $r("insp").classList.toggle("open");
-  $r("inspToggle").textContent = open ? "Hide requests" : "Show requests";
+  $r("inspToggle").textContent = open ? tr("Hide requests") : tr("Show requests");
   if (open) { drawRows(); send("inspect rule list"); }
 };
 // For scripts (scripts/inspector-check.py): what the panel holds and the page's own report.

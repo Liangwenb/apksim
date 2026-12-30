@@ -4,6 +4,9 @@ Agent reference notes, moved out of AGENTS.md so they are read only when needed.
 code comment cites as `AGENTS.md "Name"` is in one of these files: AGENTS.md's index says which.
 
 ## The launcher
+- Only `--help`, `-h` and `serve` select the terminal language. The launcher checks `APKSIM_LANG`, `LC_ALL`,
+  `LC_MESSAGES` and `LANG` in order, skipping empty and generic UTF-8 settings. On macOS it then checks the first
+  AppleLanguages entry. `serve` gets `apksim.uiLanguage` on its own JVM. No device locale or standby setting changes.
 - `--plugin FILE.jar` is a local option, repeated in order. The launcher gives each absolute path its own
   `apksim.plugin.N` property, outside the standby hand-off list, and skips per-APK AOT. Never extend the JVM
   class path for these JARs. `Main` captures the selection before APK code and only then loads

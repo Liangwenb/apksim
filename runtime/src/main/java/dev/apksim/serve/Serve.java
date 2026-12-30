@@ -32,7 +32,38 @@ import java.util.concurrent.TimeUnit;
  * only apksim.jar: nothing here touches Robolectric or Android.
  */
 public final class Serve {
-  private static final String USAGE = """
+  // 终端语言由启动器选择，仅用于面向用户的输出。网页按每个访问者自己的语言显示。
+  static final boolean CHINESE = "zh".equals(System.getProperty("apksim.uiLanguage"));
+  // 命令行参数保持原样，中文帮助补充启动步骤和常用选项的含义。
+  private static final String USAGE = CHINESE ? """
+      用法：apksim serve [选项]
+      在浏览器中运行 Android 应用。启动后打开终端显示的网址，上传 APK 或从列表中选择应用。
+
+        --port N                 监听端口，默认 8080
+        --bind ADDR              监听地址，默认 127.0.0.1。绑定非回环地址时必须指定 --token
+        --token FILE             从文件首行读取访问令牌，至少 16 个字符
+        --apps DIR|FILE          APK 目录或应用列表文件，可多次指定
+        --max N                  最大并发会话数，默认 4
+        --idle SECONDS           无操作时自动停止的秒数，默认 600
+        --max-upload MB          单个 APK 上传上限，默认 300 MB
+        --allow-share            允许复制只读观看链接
+        --allow-rec              允许录制会话和下载报告，录制内容可能包含敏感数据
+        --inspect-network        允许查看网络请求和响应
+        --no-shell               禁用网页中的 adb shell
+        --no-network             禁用应用网络
+        --allow-beam             允许访问者在自己的 Mac 上运行应用
+        --codec auto|vp9|h264|jpeg   画面编码方式
+
+      示例：apksim serve --port 8080 --apps ./builds
+      网页跟随浏览器语言，可用 ?lang=zh 或 ?lang=en 切换。设备语言另用 ?locale=zh-CN 指定。
+
+      其他选项
+        --max-push MB --issue-url TEMPLATE --allow-logcat --inspect-network optional --inspect-max-rules N
+        --inspect-forward-allow URL_PREFIX --network-host-allow ADDR[:PORT] --quality Q --bitrate KBPS
+        --allow-origin ORIGIN --warm auto|on|off --warm-standby 0|1 --core-dumps --move-shared-data --in-flight N
+        --max-viewers N --rejoin-grace SECONDS --trust-proxy --public-origin URL --base-path /PATH
+        --device-size NAME=WxH@DENSITY --skins DIR --beam-port N --offer-install --keep-max N --keep-days N
+      """ : """
       usage: apksim serve [--port N] [--bind ADDR] [--token FILE] [--max N] [--idle SECONDS] [--apps DIR|FILE]...
                           [--max-upload MB] [--max-push MB] [--allow-rec] [--allow-logcat] [--no-shell] [--issue-url TEMPLATE] [--inspect-network [optional]] [--inspect-max-rules N] [--quality Q] [--bitrate KBPS] [--codec auto|vp9|h264|jpeg] [--no-network]
                           [--inspect-forward-allow URL_PREFIX]... [--network-host-allow ADDR[:PORT]]... [--allow-origin ORIGIN]... [--warm auto|on|off] [--warm-standby 0|1] [--core-dumps] [--move-shared-data] [--in-flight N]
@@ -292,7 +323,7 @@ public final class Serve {
         case "--beam-port" -> s.beamPort = Integer.parseInt(need(a, v));
         case "--keep-days" -> {
           s.keepDays = BeamStore.days(need(a, v), false);
-          if (s.keepDays == null) usage("--keep-days takes a number of days (0: as soon as the session has ended)");
+          if (s.keepDays == null) usage(CHINESE ? "--keep-days 需要指定保留天数" : "--keep-days takes a number of days (0: as soon as the session has ended)");
         }
         case "--save-sessions" -> {
           s.saveSessions = BeamStore.onOff(need(a, v));
@@ -373,8 +404,7 @@ public final class Serve {
         case "--codec" -> {
           String c = need(a, v);
           if (!c.equals("auto") && !c.equals("vp9") && !c.equals("h264") && !c.equals("jpeg")) {
-            System.err.println("--codec takes auto, vp9, h264 or jpeg\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--codec 仅支持 auto、vp9、h264 或 jpeg" : "--codec takes auto, vp9, h264 or jpeg");
           }
           s.codecMode = c;
         }
@@ -384,9 +414,9 @@ public final class Serve {
           String name = eq < 0 ? "" : d.substring(0, eq), size = eq < 0 ? "" : d.substring(eq + 1);
           if (!name.matches("[a-z][a-z0-9-]{0,23}") || Session.DEVICES.contains(name) || s.deviceSizes.containsKey(name)
               || Catalog.deviceSize(size) == null) {
-            System.err.println("--device-size takes NAME=WxH[@density] such as hd720=1280x720@1.5 (a new lower-case name; 160-4096 dp a side,"
-                + " density 0.75-4, at most 4096 pixels a side)\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--device-size 格式应为 NAME=WxH[@density]，例如 hd720=1280x720@1.5，使用新的小写名称，每边 160–4096 dp，密度 0.75–4，每边最多 4096 像素"
+                : "--device-size takes NAME=WxH[@density] such as hd720=1280x720@1.5 (a new lower-case name; 160-4096 dp a side,"
+                + " density 0.75-4, at most 4096 pixels a side)");
           }
           s.deviceSizes.put(name, size);
         }
@@ -394,8 +424,7 @@ public final class Serve {
           // More folders of skins (docs/skins.md, docs/serve.md "Skins"), searched after the skin store (docs/skins.md "Where skins are") and APKSIM_SKINS.
           Path d = Path.of(need(a, v));
           if (!Files.isDirectory(d)) {
-            System.err.println("--skins: no folder " + d + "\n" + USAGE);
-            System.exit(2);
+            usage((CHINESE ? "--skins 目录不存在：" : "--skins: no folder ") + d);
           }
           dev.apksim.skin.Skins.addDirs(List.of(d));
         }
@@ -407,8 +436,7 @@ public final class Serve {
         case "--public-origin" -> {
           String o = origin(need(a, v));  // as a browser sends it, as for --allow-origin
           if (o == null) {
-            System.err.println("--public-origin takes an origin such as https://app.example.com (no path)\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--public-origin 需要不带路径的源地址，例如 https://app.example.com" : "--public-origin takes an origin such as https://app.example.com (no path)");
           }
           s.publicOrigin = o;
         }
@@ -418,31 +446,27 @@ public final class Serve {
           // serve's own routes: behind a proxy that strips the prefix, /api/apps or /ws would be taken for prefixed.
           if (!b.isEmpty() && (!b.matches("(/[A-Za-z0-9._~-]+)+") || b.matches(".*/\\.{1,2}(/.*)?")
               || b.equals("/ws") || b.equals("/api") || b.startsWith("/api/"))) {
-            System.err.println("--base-path takes a path such as /sim (no . or .. segments, not /ws or /api...)\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--base-path 需要类似 /sim 的路径，不能包含 . 或 .. 路径段，也不能使用 /ws 或 /api 等保留路径" : "--base-path takes a path such as /sim (no . or .. segments, not /ws or /api...)");
           }
           s.basePath = b;
         }
         case "--allow-origin" -> {
           String o = origin(need(a, v));
           if (o == null) {
-            System.err.println("--allow-origin takes an origin such as https://dashboard.example.com (no path)\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--allow-origin 需要不带路径的源地址，例如 https://dashboard.example.com" : "--allow-origin takes an origin such as https://dashboard.example.com (no path)");
           }
           s.allowedOrigins.add(o);
         }
         case "--warm" -> {
           s.warm = need(a, v);
           if (!List.of("auto", "on", "off").contains(s.warm)) {
-            System.err.println("--warm takes auto, on or off\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--warm 仅支持 auto、on 或 off" : "--warm takes auto, on or off");
           }
         }
         case "--warm-standby" -> {
           String n = need(a, v);
           if (!n.equals("0") && !n.equals("1")) {
-            System.err.println("--warm-standby takes 0 or 1 (one standby per apksim folder)\n" + USAGE);
-            System.exit(2);
+            usage(CHINESE ? "--warm-standby 仅支持 0 或 1（每个 apksim 目录最多一个待命进程）" : "--warm-standby takes 0 or 1 (one standby per apksim folder)");
           }
           s.warmStandby = Integer.parseInt(n);
         }
@@ -463,14 +487,13 @@ public final class Serve {
           return;
         }
         default -> {
-          System.err.println("unknown option " + a + "\n" + USAGE);
-          System.exit(2);
+          usage((CHINESE ? "未知选项：" : "unknown option ") + a);
         }
       }
       i++;
     }
     if (s.offerInstall && !s.allowBeam && !s.beam) {  // `apksim beam` refuses it with the options it takes (run)
-      System.err.println("apksim serve: --offer-install needs --allow-beam (the page moves the session to the visitor's Mac with it)");
+      System.err.println(CHINESE ? "apksim serve: --offer-install 需要同时启用 --allow-beam" : "apksim serve: --offer-install needs --allow-beam (the page moves the session to the visitor's Mac with it)");
       System.exit(2);
     }
     s.run();
@@ -548,8 +571,7 @@ public final class Serve {
 
   private static String need(String option, String value) {
     if (value == null) {
-      System.err.println(option + " needs a value\n" + USAGE);
-      System.exit(2);
+      usage(option + (CHINESE ? " 缺少参数值" : " needs a value"));
     }
     return value;
   }
@@ -591,39 +613,37 @@ public final class Serve {
         System.exit(2);
       }
     } else if (saveSessions != null || keepSavedDays != null) {
-      usage("--save-sessions and --keep-saved-days are apksim beam's");
+      usage(CHINESE ? "--save-sessions 和 --keep-saved-days 仅适用于 apksim beam" : "--save-sessions and --keep-saved-days are apksim beam's");
     } else if (keepDays != null && keepDays <= 0) {
-      usage("--keep-days takes a number of days above 0 (how long a kept session's data stays unused)");
+      usage(CHINESE ? "--keep-days 需要指定保留天数" : "--keep-days takes a number of days above 0 (how long a kept session's data stays unused)");
     }
     if (beam && keepMax > 0) usage("--keep-max is apksim serve's (the agent keeps sessions with --save-sessions)");
     logs = state.resolve(home + "/logs");
     InetAddress addr = InetAddress.getByName(bind);
     loopbackBind = addr.isLoopbackAddress();
     if (!loopbackBind && (token == null || token.isEmpty())) {
-      System.err.println("apksim serve: binding to " + bind + " needs --token FILE (a shared secret every request must carry)");
+      System.err.println(CHINESE ? "apksim serve: 绑定 " + bind + " 需要 --token FILE，所有请求均须携带令牌"
+          : "apksim serve: binding to " + bind + " needs --token FILE (a shared secret every request must carry)");
       System.exit(2);
     }
     if (trustProxy && (token == null || token.isEmpty())) {
       // Any loopback connection counts as the proxy: without a token, a DNS-rebinding page reaching loopback could
       // send its own X-Forwarded-Host and pass as one.
-      System.err.println("apksim serve: --trust-proxy needs --token FILE (any loopback connection is taken for the proxy)");
+      System.err.println(CHINESE ? "apksim serve: --trust-proxy 需要 --token FILE，所有回环连接都会被视作代理"
+          : "apksim serve: --trust-proxy needs --token FILE (any loopback connection is taken for the proxy)");
       System.exit(2);
     }
     if (token != null && token.length() < 16) {
-      System.err.println("apksim serve: the token must be at least 16 characters");
+      System.err.println(CHINESE ? "apksim serve: 令牌长度至少为 16 个字符" : "apksim serve: the token must be at least 16 characters");
       System.exit(2);
     }
     if (!Files.isExecutable(launcher)) throw new IOException("no launcher at " + launcher);
     if (!beam) Catalog.hostAllowance = () -> networkHostAllow;
     catalog = new Catalog(apps, state, home, maxUploadMb << 20);
-    try (InputStream in = Serve.class.getResourceAsStream("serve.html")) {
-      if (in == null) throw new IOException("serve.html is missing from apksim.jar");
-      page = withReport(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
-    }
-    try (InputStream in = Serve.class.getResourceAsStream("compare.html")) {
-      if (in == null) throw new IOException("compare.html is missing from apksim.jar");
-      comparePage = in.readAllBytes();
-    }
+    // 将同一份语言脚本内联到两个页面，嵌入模式和带令牌的访问都无需额外请求。
+    String language = resource("language.js");
+    page = withReport(resource("serve.html")).replace("/*apksim:language*/", language).getBytes(StandardCharsets.UTF_8);
+    comparePage = resource("compare.html").replace("/*apksim:language*/", language).getBytes(StandardCharsets.UTF_8);
     Files.createDirectories(logs);
     Crash.sweepRecordings(logs, 7);
     Crash.sweep(logs, 7);  // core files and crash reports an earlier run left, and old logs
@@ -648,11 +668,13 @@ public final class Serve {
     }
     String host = loopbackBind ? (addr instanceof java.net.Inet6Address ? "[::1]" : "localhost") : bind;
     String at = publicOrigin != null ? publicOrigin + basePath : "http://" + host + ":" + server.getLocalPort() + basePath;
-    if (!beam) System.err.printf("[serve] %s/%s  (%d apps listed, up to %d sessions, idle %d s, uploads up to %d MB)%n",
+    if (!beam) System.err.printf(CHINESE ? "[serve] %s/%s  （%d 个应用，最多 %d 个会话，空闲 %d 秒后停止，上传上限 %d MB）%n"
+        : "[serve] %s/%s  (%d apps listed, up to %d sessions, idle %d s, uploads up to %d MB)%n",
         at, token == null ? "" : "?token=...", catalog.listed().size(), max, idleSeconds, maxUploadMb);
-    if (trustProxy) System.err.println("[serve] trusting X-Forwarded-Host/-Proto from loopback proxies");
-    if (!allowedOrigins.isEmpty()) System.err.println("[serve] pages on " + String.join(", ", allowedOrigins) + " may embed it");
-    if (allowBeam) System.err.println("[serve] the page offers Run on this Mac (an apksim beam agent on port " + beamPort + ")"
+    if (trustProxy) System.err.println(CHINESE ? "[serve] 信任回环代理提供的 X-Forwarded-Host/-Proto" : "[serve] trusting X-Forwarded-Host/-Proto from loopback proxies");
+    if (!allowedOrigins.isEmpty()) System.err.println(CHINESE ? "[serve] 允许以下来源嵌入页面：" + String.join(", ", allowedOrigins) : "[serve] pages on " + String.join(", ", allowedOrigins) + " may embed it");
+    if (allowBeam) System.err.println(CHINESE ? "[serve] 已启用本机运行（beam 端口 " + beamPort + "）" + (offerInstall ? "，页面将提供安装说明" : "")
+        : "[serve] the page offers Run on this Mac (an apksim beam agent on port " + beamPort + ")"
         + (offerInstall ? ", and how to install apksim to a Mac visitor without it" : ""));
     if (beam) System.err.printf("[beam] agent on 127.0.0.1:%d (protocol %d), up to %d sessions; sites allowed: %s%n", server.getLocalPort(),
         Beam.PROTOCOL, max, agent.trust().entrySet().stream().filter(e -> e.getValue().equals("always")).map(Map.Entry::getKey).toList());
@@ -1412,19 +1434,25 @@ public final class Serve {
     }
   }
 
+  // 页面模板和脚本都以 UTF-8 打包，缺失资源时在启动阶段报告文件名。
+  private static String resource(String name) throws IOException {
+    try (InputStream in = Serve.class.getResourceAsStream(name)) {
+      if (in == null) throw new IOException(name + " is missing from apksim.jar");
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
   /**
    * The report button and the network inspector (report.html: their cards and their script) put into the page at its
    * `apksim:report` markers. A page without the markers is served as it is.
    */
   private static String withReport(String html) throws IOException {
-    try (InputStream in = Serve.class.getResourceAsStream("report.html")) {
-      if (in == null) throw new IOException("report.html is missing from apksim.jar");
-      String frag = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-      int cut = frag.indexOf("<!--script-->");
-      if (cut < 0) throw new IOException("report.html has no <!--script--> marker between its cards and its script");
-      String cards = frag.substring(0, cut), script = "<script>" + frag.substring(cut + "<!--script-->".length()) + "</script>";
-      return html.replace("<!--apksim:report-->", cards).replace("<!--apksim:report-script-->", script);
-    }
+    // 同一个资源文件包含面板和脚本，分别插入主页面对应位置。
+    String frag = resource("report.html");
+    int cut = frag.indexOf("<!--script-->");
+    if (cut < 0) throw new IOException("report.html has no <!--script--> marker between its cards and its script");
+    String cards = frag.substring(0, cut), script = "<script>" + frag.substring(cut + "<!--script-->".length()) + "</script>";
+    return html.replace("<!--apksim:report-->", cards).replace("<!--apksim:report-script-->", script);
   }
 
   /**
@@ -1459,7 +1487,7 @@ public final class Serve {
       return;
     }
     try {
-      // The page sends the name URL-encoded (a header carries only Latin-1); Catalog keeps a plain-ASCII form of it.
+      // The page sends the name URL-encoded (a header carries only Latin-1); Catalog keeps the display name separate from the storage path.
       String name = r.header("x-filename");
       try {
         name = name == null ? null : java.net.URLDecoder.decode(name, StandardCharsets.UTF_8);
@@ -1469,7 +1497,7 @@ public final class Serve {
       long ttl = ttlParam(r.param("ttl"));
       Catalog.App a = catalog.upload(r.content(), length, name, List.of());
       if (ttl > 0) catalog.expireAt(a.id(), ttl);
-      System.err.printf("[serve] upload %s (%d MB)%n", a.name(), Files.size(a.path()) >> 20);
+      System.err.printf(CHINESE ? "[serve] 已上传 %s（%d MB）%n" : "[serve] upload %s (%d MB)%n", a.name(), Files.size(a.path()) >> 20);
       Http.json(out, 200, "{\"id\":" + Http.q(a.id()) + ",\"name\":" + Http.q(a.name()) + "}");
     } catch (IOException e) {
       Http.text(out, 400, e.getMessage());
@@ -2315,7 +2343,7 @@ public final class Serve {
       }
     }
     if (beam) agent.settled(catalog.buildHash(app.path()));
-    System.err.printf("[serve] session %s: %s on %s%n", session.id, app.name(), session.device);
+    System.err.printf(CHINESE ? "[serve] 会话 %s：%s，设备 %s%n" : "[serve] session %s: %s on %s%n", session.id, app.name(), session.device);
     if (session.viewers != null) session.viewers.info("\"app\":" + Http.q(app.name()) + ",\"device\":" + Http.q(session.device));
     boolean shareSaid = session.viewers != null && allowShare;
     String keySaid = shareSaid ? session.viewers.key() : null;

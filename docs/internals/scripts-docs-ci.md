@@ -578,6 +578,7 @@ code comment cites as `AGENTS.md "Name"` is in one of these files: AGENTS.md's i
   throwaway signing key, distinct SHA-256), repeating `verify` twice and checking the diff region against the changed
   TextView bounds plus full `run`; `docs/skills/apksim-bug-to-pr/SKILL.md` is a Claude Code
   skill a user's repository copies),
+  `serve-language-check.cjs` (Node, quick checks, English and Chinese page selection, device labels, progress and errors),
   `playout-check.cjs` (Node, CI quick-checks job via `run-quick-checks.py`, serve.html's decoded queue under simulated network jitter,
   startup and idle feedback, a slower display, delayed stills, a hidden tab, clock changes, resizing and teardown),
   `report-isolation-check.cjs` (Node, CI quick-checks job via `run-quick-checks.py`, serve.html + report.html session switch

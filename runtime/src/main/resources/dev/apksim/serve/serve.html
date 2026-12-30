@@ -76,6 +76,8 @@ body.fill #overlay { inset: 0; border-radius: 0; }
 #empty { color: var(--muted); max-width: 350px; text-align: center; font-size: 15px; line-height: 1.55; text-wrap: balance; }
 #empty h2 { font-size: 26px; letter-spacing: -.025em; line-height: 1.2; color: var(--ink); margin: 16px 0 10px; }
 #empty p { margin: 0; }
+/* 中文可以逐字换行，短按钮和引导中的操作名称应保持在同一行。 */
+#go, #shellRun, #empty strong { white-space: nowrap; }
 aside { width: 296px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--panel);
   border-left: 1px solid var(--line); overflow-y: auto; }
 .card { padding: 18px 20px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid var(--line); }
@@ -287,6 +289,7 @@ const canvas = $("screen"), ctx = canvas.getContext("2d");
 const KEYS = { Backspace: "DEL", Delete: "FORWARD_DEL", Enter: "ENTER", Tab: "TAB", ArrowLeft: "DPAD_LEFT", ArrowRight: "DPAD_RIGHT",
   ArrowUp: "DPAD_UP", ArrowDown: "DPAD_DOWN", Home: "MOVE_HOME", End: "MOVE_END", PageUp: "PAGE_UP", PageDown: "PAGE_DOWN" };
 const params = new URLSearchParams(location.search);
+/*apksim:language*/
 const state = { app: params.get("app") || "", device: params.get("device") || "", appearance: params.get("appearance") || "light",
   locale: params.get("locale") || "", fontscale: params.get("fontscale") || "", open: params.get("open") || "",
   orientation: params.get("orientation") || "", skin: params.get("skin") || "" };
@@ -305,7 +308,7 @@ const now = () => performance.timeOrigin + performance.now();
 const viewer = params.get("join") && params.get("key") ? { id: params.get("join"), key: params.get("key") } : null;
 if (viewer) {
   document.body.classList.add("viewer");
-  const w = document.createElement("span"); w.id = "watching"; w.textContent = "Watching (view only)";
+  const w = document.createElement("span"); w.id = "watching"; w.textContent = tr("Watching (view only)");
   document.querySelector("header").appendChild(w);
 }
 let shareKey = "", sessionId = "", sessionKey = "";
@@ -317,7 +320,7 @@ function log(line) {
   el.scrollTop = el.scrollHeight;
 }
 // The session is over: "Start again", unless its app is not one of this page's (startedApp; one taken back into the tab).
-function overAgain(text) { startedApp || viewer ? overlay(text, "Start again", start) : overlay(text); }
+function overAgain(text) { startedApp || viewer ? overlay(text, tr("Start again"), start) : overlay(text); }
 function overlay(text, button, action) {
   $("overlay").hidden = !text;
   $("overlayText").textContent = text || "";
@@ -391,7 +394,7 @@ async function loadDevices() {
       o.value = d.name; o.textContent = d.name + " (" + d.size + ")";
       $("device").appendChild(o);
     }
-  } catch (e) { log("could not list devices: " + e); }
+  } catch (e) { log(tr("could not list devices: ") + e); }
 }
 async function loadApps() {
   try {
@@ -399,9 +402,9 @@ async function loadApps() {
       const r = await fetch(withToken("api/apps"));
       for (const a of await r.json()) addApp(a.id, a.name);
     }
-  } catch (e) { log("could not list apps: " + e); }
-  if (embed && !state.app) $("empty").textContent = "No app: the page embedding this one names it (?app=ID).";
-  if (state.app) { addApp(state.app, state.app.startsWith("u") ? "Shared build" : state.app); $("app").value = state.app; }
+  } catch (e) { log(tr("could not list apps: ") + e); }
+  if (embed && !state.app) $("empty").textContent = tr("No app: the page embedding this one names it (?app=ID).");
+  if (state.app) { addApp(state.app, state.app.startsWith("u") ? tr("Shared build") : state.app); $("app").value = state.app; }
   await loadDevices();
   await loadSkins();
   if (state.device) setDevice(state.device);
@@ -422,7 +425,7 @@ async function loadApps() {
     } catch (e) { takeover = null; }
     if (!takeover || takeover.app !== state.app) {
       takeover = null;
-      $("empty").textContent = "Open the recording and choose Go live from here again.";
+      $("empty").textContent = tr("Open the recording and choose Go live from here again.");
       return;
     }
     $("runOn").value = "server";
@@ -451,18 +454,18 @@ $("file").onchange = () => {
   const x = new XMLHttpRequest();
   x.open("POST", withToken("api/upload"));
   x.setRequestHeader("X-Filename", encodeURIComponent(f.name));  // a header value must be Latin-1
-  x.upload.onprogress = e => { if (e.lengthComputable) $("uploadBtn").textContent = "Uploading " + Math.round(100 * e.loaded / e.total) + "%"; };
+  x.upload.onprogress = e => { if (e.lengthComputable) $("uploadBtn").textContent = tr("Uploading ") + Math.round(100 * e.loaded / e.total) + "%"; };
   x.onload = () => {
-    $("uploadBtn").textContent = "Upload APK…";
-    if (x.status !== 200) { log("upload refused: " + x.responseText.trim()); return; }
+    $("uploadBtn").textContent = tr("Upload APK…");
+    if (x.status !== 200) { log(tr("upload refused: ") + sessionMessage(x.responseText.trim())); return; }
     const a = JSON.parse(x.responseText);
-    addApp(a.id, a.name + " (uploaded)");
+    addApp(a.id, a.name + tr(" (uploaded)"));
     $("app").value = state.app = a.id;
-    log("uploaded " + a.name);
+    log(tr("uploaded ") + a.name);
     refresh();
     offerAppDevice();
   };
-  x.onerror = () => { $("uploadBtn").textContent = "Upload APK…"; log("upload failed"); };
+  x.onerror = () => { $("uploadBtn").textContent = tr("Upload APK…"); log(tr("upload failed")); };
   x.send(f);
   $("file").value = "";
 };
@@ -495,7 +498,7 @@ function start() {
   const loaded = offerAppDevice(true);
   mode = "jpeg"; closeDecoder();
   $("empty").hidden = true; $("bezel").hidden = false;
-  overlay("Starting…");
+  overlay(tr("Starting…"));
   const gen = ++startGen, app = state.app;
   const go = () => {
     if (waitingStart === gen) { waitingStart = 0; refresh(); }
@@ -557,7 +560,7 @@ function watch() {
   startGen++; ended = false; clearScreen();
   if (ws) { socketClosed(ws); ws.close(); }
   $("empty").hidden = true; $("bezel").hidden = false;
-  overlay("Joining…");
+  overlay(tr("Joining…"));
   openSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + base + "ws?join=" + encodeURIComponent(viewer.id) + "&key=" + encodeURIComponent(viewer.key) + (stillOk ? "&still=1" : ""), false);
   fit();
 }
@@ -591,12 +594,12 @@ function wire(sock, onMac) {
     // This Mac's agent gone mid-session (quit, the Mac's owner stopped it): the server can run it instead.
     if (!ended && sock.claim && !sock.greeted) {  // refused: another tab was quicker, or the app ended since the agent said yes
       const id = sessionId, app = startedApp;
-      overlay("Could not take it back: another tab has it, or it ended.", "Try again", () => attachHere({ id }, app));
+      overlay(tr("Could not take it back: another tab has it, or it ended."), tr("Try again"), () => attachHere({ id }, app));
       setTimeout(listDetached, 1000);
     }
     else if (!ended && sock.inWindow) leftInWindow();  // the connection went, the app is the window's
-    else if (!ended && onMac && startedApp) overlay("Disconnected from this Mac's apksim.", "Run on the server instead", () => { $("runOn").value = "server"; pref("server"); start(); });
-    else if (!ended) overAgain(onMac ? "Disconnected from this Mac's apksim." : "Disconnected from the server.");
+    else if (!ended && onMac && startedApp) overlay(tr("Disconnected from this Mac's apksim."), tr("Run on the server instead"), () => { $("runOn").value = "server"; pref("server"); start(); });
+    else if (!ended) overAgain(onMac ? tr("Disconnected from this Mac's apksim.") : tr("Disconnected from the server."));
     ended = true;
     refresh();
   };
@@ -612,31 +615,31 @@ function chip(text) { $("moveChip").hidden = !text; $("moveChip").textContent = 
 async function moveSession(to) {
   if (moving) abandonMove(null);
   if (!startedApp) {  // it would start the menu's app there, and end this one
-    log("it stays on this Mac: this site does not list the app it runs");
+    log(tr("it stays on this Mac: this site does not list the app it runs"));
     $("runOn").value = "mac"; pref("mac");
     return;
   }
   dropHold(ws);  // the old side's session ends by the move: nothing to hold
-  const gen = startGen, where = to === "mac" ? "this Mac" : "the server", q = sessionQuery();
-  chip("Moving to " + where + "…");
+  const gen = startGen, where = to === "mac" ? tr("this Mac") : tr("the server"), q = sessionQuery();
+  chip(tr("Moving to ") + where + "…");
   let url, data = null, handedOff = false;
-  if (to === "mac" && !$("moveData").checked) log("moving without its data");
+  if (to === "mac" && !$("moveData").checked) log(tr("moving without its data"));
   if (to === "mac" && $("moveData").checked && !ws.onMac) {
     // Phase 5 (docs/beam.md): the app quits on the server, which packs what it saved and answers a ticket for it; the
     // agent downloads that into the slot the app starts in here. The server's last frame stays up meanwhile.
-    chip("Moving to this Mac with its data…");
+    chip(tr("Moving to this Mac with its data…"));
     const h = await handoff(ws);
     if (gen !== startGen) return;
     if (h.ticket) data = { ticket: h.ticket, url: new URL("api/beam/data", location.href).href };
-    else log("its data could not move (" + (h.error || JSON.stringify(h)) + "): it moves without it");
-    if (h.skipped) log("its data moves without " + h.skipped + " links or special files in it (only regular files and folders move)");
+    else log(tr("its data could not move (") + (h.error || JSON.stringify(h)) + tr("): it moves without it"));
+    if (h.skipped) log(tr("its data moves without ") + h.skipped + tr(" links or special files in it (only regular files and folders move)"));
     handedOff = !!h.ticket || h.ended;
   }
   if (to === "mac") {
     try {
-      const g = await macGrant(q, gen, text => chip("Moving to this Mac: " + text), data);
+      const g = await macGrant(q, gen, text => chip(tr("Moving to this Mac: ") + text), data);
       if (!g) return;
-      if (data && g.data !== true) log("this Mac's apksim did not take its data: the app starts there without it");
+      if (data && g.data !== true) log(tr("this Mac's apksim did not take its data: the app starts there without it"));
       const lq = new URLSearchParams(q);
       lq.set("app", g.app); lq.set("token", g.token); lq.set("protocol", beam.protocol);
       url = "ws://127.0.0.1:" + beam.port + "/ws?" + lq;
@@ -644,8 +647,8 @@ async function moveSession(to) {
       if (gen !== startGen) return;
       chip(null);
       $("runOn").value = "server"; pref("server");
-      if (handedOff) restartOnServer(q, "could not move to this Mac: " + e.message, data && data.ticket);
-      else log("could not move to this Mac: " + e.message + "; it stays on the server");
+      if (handedOff) restartOnServer(q, tr("could not move to this Mac: ") + e.message, data && data.ticket);
+      else log(tr("could not move to this Mac: ") + e.message + tr("; it stays on the server"));
       return;
     }
   } else url = serverSocketUrl(q);
@@ -657,11 +660,11 @@ async function moveSession(to) {
     if (moving !== m) return;
     if (typeof e.data !== "string") { promote(m, e.data); return; }
     const kind = e.data[0], body = e.data.slice(2);
-    if (kind === "p") chip("Moving to " + where + ": " + body + "…");
+    if (kind === "p") chip(tr("Moving to ") + where + ": " + sessionMessage(body, "…"));
     else if (kind === "x") abandonMove(body);
     else m.texts.push(e.data);  // the session's i, c, s...: replayed when it takes over
   };
-  sock.onclose = () => { if (moving === m) abandonMove("the connection closed"); };
+  sock.onclose = () => { if (moving === m) abandonMove(tr("the connection closed")); };
 }
 function abandonMove(why) {
   const m = moving;
@@ -670,8 +673,8 @@ function abandonMove(why) {
   m.sock.onclose = null; m.sock.close();
   if (why === null) return;
   const stays = m.to === "mac" ? "server" : "mac";
-  if (m.handedOff) { $("runOn").value = "server"; pref("server"); restartOnServer(m.q, "could not move to this Mac: " + why, m.restore); return; }
-  log("could not move to " + (m.to === "mac" ? "this Mac" : "the server") + ": " + why + "; it stays " + (stays === "mac" ? "on this Mac" : "on the server"));
+  if (m.handedOff) { $("runOn").value = "server"; pref("server"); restartOnServer(m.q, tr("could not move to this Mac: ") + why, m.restore); return; }
+  log(tr("could not move to ") + (m.to === "mac" ? tr("this Mac") : tr("the server")) + ": " + why + tr("; it stays ") + (stays === "mac" ? tr("on this Mac") : tr("on the server")));
   $("runOn").value = stays; pref(stays);
 }
 // `handoff` on a server session's socket: its answer (`h {"ticket","size"}` or `h {"error"}`), or {error} when the
@@ -698,11 +701,11 @@ function restartOnServer(q, why, ticket) {
   if (ws) { socketClosed(ws); ws.onclose = null; ws.close(); ws = null; }
   if (ticket && (q.get("app") !== startedApp || state.app !== startedApp)) {
     ended = true;
-    overAgain("The selected app changed. The move was cancelled.");
+    overAgain(tr("The selected app changed. The move was cancelled."));
     refresh();
     return;
   }
-  log((ticket ? why.replaceAll(ticket, "…") : why) + "; trying the server again" + (ticket ? "" : ", without what it had saved"));
+  log((ticket ? why.replaceAll(ticket, "…") : why) + tr("; trying the server again") + (ticket ? "" : tr(", without what it had saved")));
   const rq = new URLSearchParams(q);
   if (ticket) rq.set("restore", ticket);
   openSocket(serverSocketUrl(rq), false);
@@ -723,7 +726,7 @@ function cancelRestore() {
   restoreRetry = null;
   clearTimeout(r.timer);
   r.url = null;
-  if ($("overlayBtn").onclick === r.retry) overAgain(restoreLeft(r.until) <= 0 ? "The saved data ticket expired." : "Restore cancelled.");
+  if ($("overlayBtn").onclick === r.retry) overAgain(restoreLeft(r.until) <= 0 ? tr("The saved data ticket expired.") : tr("Restore cancelled."));
 }
 function offerRestore() {
   const r = restoreRetry = { url: ws.url, until: ws.restoreUntil, app: startedApp, gen: startGen };
@@ -735,13 +738,13 @@ function offerRestore() {
     cancelRestore();
     if (ws || r.gen !== startGen || r.app !== state.app || $("runOn").value !== "server" || restoreLeft(r.until) <= 0) return;
     startGen++; ended = false; onHome = false; clearScreen(); sessionId = "";
-    overlay("Restoring saved data…");
+    overlay(tr("Restoring saved data…"));
     openSocket(url, false);
     ws.restoreUntil = r.until;
     refresh();
   };
   r.timer = setTimeout(() => { if (restoreRetry === r) cancelRestore(); }, restoreLeft(r.until));
-  overlay("The server is busy. Start skips the saved data.", "Retry with saved data", r.retry);
+  overlay(tr("The server is busy. Start skips the saved data."), tr("Retry with saved data"), r.retry);
   refresh();
 }
 addEventListener("pagehide", cancelRestore);
@@ -759,7 +762,7 @@ function promote(m, first) {
   onFrame(first, sock);
   for (let i = 0; i < 5; i++) setTimeout(syncClock, 200 * i);
   if (old.inWindow) setTimeout(listDetached, 1000);  // it was apksim's window's: it runs on there
-  chip(null); log("moved to " + (m.to === "mac" ? "this Mac" : "the server"));
+  chip(null); log(tr("moved to ") + (m.to === "mac" ? tr("this Mac") : tr("the server")));
   refresh();
 }
 function stop() {
@@ -771,11 +774,11 @@ function stop() {
   if (ws) {
     const left = ws.inWindow;
     dropHold(ws); ended = true; socketClosed(ws); ws.close();
-    if (left) leftInWindow(); else overAgain("Stopped.");
+    if (left) leftInWindow(); else overAgain(tr("Stopped."));
     refresh(); offerAppDevice();
   }
   else if (attaching && attaching.gen === asking) { ended = true; leftInWindow(attaching.id, attaching.app); refresh(); }
-  else if (asking && !ended) { ended = true; overlay("Stopped.", "Start again", start); refresh(); }
+  else if (asking && !ended) { ended = true; overlay(tr("Stopped."), tr("Start again"), start); refresh(); }
 }
 $("start").onclick = start;
 $("stop").onclick = stop;
@@ -789,7 +792,7 @@ const shellWaiting = new Map();
 let shellSeq = 0, adbPort = 0;
 function shell(line) {
   return new Promise((resolve, reject) => {
-    if (!(ws && ws.readyState === 1 && !ended)) { reject(new Error("no session")); return; }
+    if (!(ws && ws.readyState === 1 && !ended)) { reject(new Error(tr("no session"))); return; }
     const id = "s" + ++shellSeq;
     shellWaiting.set(id, resolve);
     ws.send("shell " + id + " " + String(line).replace(/[\u0000-\u001f\u007f]+/g, " ").trim());
@@ -920,7 +923,7 @@ function opusClose() {
 function opusFailed(why) {
   if (!opusOk) return;
   opusOk = false; audioStats.decodeErrors++;
-  log("sound: this browser cannot decode the Opus stream (" + why + "): going on with PCM");
+  log(tr("sound: this browser cannot decode the Opus stream (") + why + tr("): going on with PCM"));
   opusClose();
   send("audio codec pcm");
 }
@@ -964,12 +967,12 @@ $("shellRun").onclick = runShell;
 $("shellLine").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") runShell(); };
 function onText(t) {
   const kind = t[0], body = t.slice(2);
-  if (kind === "p") { if (!frameW) overlay(body.charAt(0).toUpperCase() + body.slice(1) + "…"); log(body); }
+  if (kind === "p") { if (!frameW) overlay(sessionMessage(body, "…")); log(sessionMessage(body)); }
   else if (kind === "e" && ws && !ended && !ws.greeted && ws.gen === startGen && restoreLeft(ws.restoreUntil) > 0
       && JSON.parse(body).reason === "busy") offerRestore();
   else if (kind === "i") {
     if (ws) ws.restoreUntil = null;
-    const i = JSON.parse(body); log("session " + i.id + ": " + i.app); if (i.device) setDevice(i.device);
+    const i = JSON.parse(body); log(tr("session ") + i.id + ": " + i.app); if (i.device) setDevice(i.device);
     // --allow-share: this session's view-only link, for its own tab.
     // Issue 532: a view-only link gets no sound, nor a session whose instance has none to copy; a session taken back
     // after a reload hears from the box as it is now (the server would otherwise keep sending what the page drops).
@@ -982,7 +985,7 @@ function onText(t) {
       history.replaceState(null, "", location.pathname + "?" + params);
     }
     sessionId = i.id; if (ws) ws.sessionId = i.id; shareKey = i.share || ""; $("shareRow").hidden = !shareKey; $("viewers").textContent = "";
-    if (i.viewer) document.getElementById("watching").textContent = "Watching " + (i.app || "a session") + " (view only)";
+    if (i.viewer) document.getElementById("watching").textContent = tr("Watching ") + (i.app || tr("a session")) + tr(" (view only)");
     // Only the agent says it (docs/beam.md): a session on this Mac may keep its data when it ends.
     $("keepBox").hidden = typeof i.keep !== "boolean"; $("keep").checked = i.keep === true;
     $("moveDataBox").hidden = typeof i.keep === "boolean" || $("runOn").hidden;  // a server session's move to this Mac
@@ -993,8 +996,8 @@ function onText(t) {
     else if (typeof i.keep === "boolean" && prefFit() === "fill") setFill(true);
     // Issue 397: adb shell commands in this session ("limited": am start, am broadcast, settings; "full": any).
     $("shellCard").hidden = !(i.shell === "limited" || i.shell === "full");
-    $("shellHint").textContent = i.shell === "full" ? "Any adb shell command, run in this session's app on this Mac."
-      : "am start, am broadcast and settings get|put, for this app.";
+    $("shellHint").textContent = i.shell === "full" ? tr("Any adb shell command, run in this session's app on this Mac.")
+      : tr("am start, am broadcast and settings get|put, for this app.");
   }
   else if (kind === "u") audioChunk(body);
   else if (kind === "o") audioPacket(body);
@@ -1005,7 +1008,7 @@ function onText(t) {
   }
   else if (kind === "k") {
     $("keep").checked = body === "on";
-    log(body === "on" ? "this Mac keeps the app and its data when the session ends (apksim beam saved)" : "this Mac erases the app's data when the session ends");
+    log(body === "on" ? tr("this Mac keeps the app and its data when the session ends (apksim beam saved)") : tr("this Mac erases the app's data when the session ends"));
   }
   else if (kind === "d") {
     const d = JSON.parse(body);
@@ -1014,7 +1017,7 @@ function onText(t) {
       // still draws the frame it chose, unless the choice was No skin.
       const chosen = $("skin").value !== "off" ? $("skin").value : "";
       skin.active = d.skin || (ws && ws.onMac ? chosen : "");
-      if (d.skin && !skinFor(d.skin)) log("skin " + d.skin + " is not one this page lists: no frame");
+      if (d.skin && !skinFor(d.skin)) log(tr("skin ") + d.skin + tr(" is not one this page lists: no frame"));
       if (d.skin && [...$("skin").options].some(o => o.value === d.skin)) $("skin").value = d.skin;
       fit();
       return;
@@ -1027,8 +1030,8 @@ function onText(t) {
     }
     if ("viewers" in d) {
       window.apksimViewers = d.viewers;
-      $("viewers").textContent = d.viewers ? d.viewers + " watching" : "";
-      if (viewer) document.getElementById("watching").title = d.viewers + " watching";
+      $("viewers").textContent = d.viewers ? d.viewers + tr(" watching") : "";
+      if (viewer) document.getElementById("watching").title = d.viewers + tr(" watching");
       return;
     }
     if ("hold" in d) { held(d); return; }
@@ -1036,32 +1039,32 @@ function onText(t) {
       inWindow(!!d.detached);
       if (d.detached) windowApp(d.detached, startedApp);
       if (d.detached && ws.redo) { ws.redo = false; attachHere({ id: d.detached }); return; }  // unsupported()
-      log(d.detached ? "apksim's window has this session now: it runs on when this tab closes" : "this tab has the session: closing it ends it");
+      log(d.detached ? tr("apksim's window has this session now: it runs on when this tab closes") : tr("this tab has the session: closing it ends it"));
       return;
     }
     if ("error" in d) {  // a detach with no window to go to
-      log("it stays in this tab: " + d.error);
-      if (ws.redo) { ws.redo = false; overlay("This browser cannot decode the session's video."); }
+      log(tr("it stays in this tab: ") + d.error);
+      if (ws.redo) { ws.redo = false; overlay(tr("This browser cannot decode the session's video.")); }
       return;
     }
-    if ("adb" in d) { log("adb device on this Mac: adb connect localhost:" + d.adb); adbPort = d.adb; return; }
+    if ("adb" in d) { log(tr("adb device on this Mac: adb connect localhost:") + d.adb); adbPort = d.adb; return; }
     // The app restarted its own process (docs/restart.md): the session launches it again; the next frame clears this.
     if ("restart" in d) {
-      overlay("The app is restarting…"); log("the app restarted its process: launching it again");
+      overlay(tr("The app is restarting…")); log(tr("the app restarted its process: launching it again"));
       opusClose(); audioTracks.clear();  // the new process numbers its tracks from 1 again
       return;
     }
-    const said = { reopened: "it starts on its kept data", copied: "it starts on a copy of the data an earlier build kept",
-      new: "nothing kept under this key yet: its data is kept when it ends", restored: "its data is kept when it ends",
-      busy: "another session has this key: it starts without the kept data, and keeps nothing",
-      off: "this server keeps no sessions (--keep-max)" };
-    log("kept session: " + (d.why || said[d.kept] || d.kept));
+    const said = { reopened: tr("it starts on its kept data"), copied: tr("it starts on a copy of the data an earlier build kept"),
+      new: tr("nothing kept under this key yet: its data is kept when it ends"), restored: tr("its data is kept when it ends"),
+      busy: tr("another session has this key: it starts without the kept data, and keeps nothing"),
+      off: tr("this server keeps no sessions (--keep-max)") };
+    log(tr("kept session: ") + (d.why || said[d.kept] || d.kept));
   }
   else if (kind === "f") { sessionKey = body; if (ws) ws.sessionKey = body; }  // the agent's per-session key (its files, log, inspector, a rejoin)
   else if (kind === "s") stats(JSON.parse(body));
   else if (kind === "h") { const f = ws && ws.onHandoff; if (f) { ws.onHandoff = null; f(JSON.parse(body)); } }
   else if (kind === "r") log(body);
-  else if (kind === "c") { mode = body === "vp9" || body === "h264" ? body : "jpeg"; log("stream: " + (mode === "vp9" ? "VP9" : mode === "h264" ? "H.264" : "JPEG")); }
+  else if (kind === "c") { mode = body === "vp9" || body === "h264" ? body : "jpeg"; log(tr("stream: ") + (mode === "vp9" ? "VP9" : mode === "h264" ? "H.264" : "JPEG")); }
   else if (kind === "t") {
     const [sent, server] = body.split(" ").map(Number), rtt = now() - sent;
     if (rtt < bestRtt) { bestRtt = rtt; clockOffset = server - (sent + rtt / 2); }
@@ -1076,29 +1079,29 @@ function onText(t) {
       }
     }
   }
-  else if (kind === "q") { $("permission").hidden = false; $("permText").textContent = "The app asks for: " + body; }
+  else if (kind === "q") { $("permission").hidden = false; $("permText").textContent = tr("The app asks for: ") + body; }
   else if (kind === "x" && ws && macFallback(ws, body)) { /* on the server now */ }
   else if (kind === "x" && (takeover || fallbackTries > 0) && fallbackTries < 6 && /^all \d+ sessions are in use/.test(body)) {
     // A takeover or JPEG restart came before the old session let go of its place (it holds it until its instance has exited
     // and its data is erased): try again, a little later each time.
     ended = true;
-    if (takeover) overlay("Waiting for the previous session to end…");
-    log("waiting for the previous session to end (" + fallbackTries + ")");
+    if (takeover) overlay(tr("Waiting for the previous session to end…"));
+    log(tr("waiting for the previous session to end (") + fallbackTries + ")");
     // Bound to this socket: if Start or Stop came meanwhile, the retry does nothing to the newer session.
     const busy = ws;
     retryTimer = setTimeout(() => { retryTimer = 0; if (ws === busy) start(); }, 500 * 2 ** fallbackTries++);
   }
   else if (kind === "x") {
     if (ws && ws.inWindow) setTimeout(listDetached, 1000);  // this tab was let go, or the app ended: the agent says which
-    ended = true; fallbackTries = 0; overAgain(body.charAt(0).toUpperCase() + body.slice(1) + "."); log(body); refresh();
+    ended = true; fallbackTries = 0; overAgain(sessionMessage(body, ".")); log(sessionMessage(body)); refresh();
   }
 }
 function stats(s) {
   window.apksimSession = s;  // for scripts: the instance's pid among them
-  if (s.firstFrameMs >= 0) $("ff").textContent = (s.firstFrameMs / 1000).toFixed(2) + " s";
-  $("mem").textContent = s.rssMb > 0 ? s.rssMb + " MB (heap " + s.heapMb + ")" : "–";
+  if (s.firstFrameMs >= 0) $("ff").textContent = (s.firstFrameMs / 1000).toFixed(2) + tr(" s");
+  $("mem").textContent = s.rssMb > 0 ? s.rssMb + tr(" MB (heap ") + s.heapMb + ")" : "–";
   const left = Math.max(0, s.idleLimitS - s.idleS);
-  $("idle").textContent = left > 120 ? Math.round(left / 60) + " min" : left + " s";
+  $("idle").textContent = left > 120 ? Math.round(left / 60) + tr(" min") : left + tr(" s");
 }
 
 // ---------------------------------------------------------------- rejoin after a reload (issue 529)
@@ -1112,10 +1115,10 @@ function held(d) {
   if (d.hold && ws && sessionId) {
     holdStore({ id: sessionId, hold: d.hold, onMac: !!ws.onMac, port: beam.port, key: sessionKey, app: startedApp,
       codec: videoCodecList(), until: Date.now() + 60000 });  // an armed hold lapses after a minute unused
-    log("held: a reload within " + d.graceS + " s takes this session back");
+    log(tr("held: a reload within ") + d.graceS + tr(" s takes this session back"));
   } else {
     holdStore(null);
-    if (d.reason) log("no hold: " + d.reason);
+    if (d.reason) log(tr("no hold: ") + d.reason);
   }
   const w = holdWaiters; holdWaiters = [];
   for (const f of w) f(d);
@@ -1153,7 +1156,7 @@ async function tryRejoin() {
   if (h.app) state.app = h.app;
   mode = "jpeg"; closeDecoder();
   $("empty").hidden = true; $("bezel").hidden = false;
-  overlay("Reconnecting…");
+  overlay(tr("Reconnecting…"));
   return await new Promise(done => {
     let greeted = false;
     openSocket(url, h.onMac);
@@ -1161,11 +1164,11 @@ async function tryRejoin() {
     sock.rejoining = true;
     const fallback = () => {
       if (greeted || gen !== startGen) return;
-      log("the held session was not there to rejoin: starting a new one");
+      log(tr("the held session was not there to rejoin: starting a new one"));
       if (sock === ws) { ws = null; socketClosed(sock); }
       done(false);
     };
-    sock.addEventListener("message", e => { if (!greeted && typeof e.data === "string" && e.data.startsWith("i ")) { greeted = true; sock.rejoining = false; log("rejoined session " + h.id); done(true); } });
+    sock.addEventListener("message", e => { if (!greeted && typeof e.data === "string" && e.data.startsWith("i ")) { greeted = true; sock.rejoining = false; log(tr("rejoined session ") + h.id); done(true); } });
     sock.addEventListener("close", fallback);
     sock.addEventListener("error", fallback);
   });
@@ -1420,7 +1423,7 @@ function closeDecoder() {
   dropStill();
 }
 function videoLost(why) {
-  log("video: " + why);
+  log(tr("video: ") + why);
   closeDecoder();
   send("key"); keyAsked = true;
 }
@@ -1429,14 +1432,14 @@ function videoLost(why) {
 function unsupported(why) {
   if (viewer) {  // the stream is the session's, not this page's to choose
     closeDecoder(); ended = true;
-    overlay("This browser cannot decode the session's video (" + why + ").");
+    overlay(tr("This browser cannot decode the session's video (") + why + ").");
     if (ws) ws.close();
     return;
   }
   const failedMode = mode;
   if (failedMode === "vp9") vp9Ok = false;
   else h264Ok = false;
-  log("video: this browser cannot decode " + failedMode + " (" + why + "): starting again with " + (videoCodecList() || "JPEG"));
+  log(tr("video: this browser cannot decode ") + failedMode + " (" + why + tr("): starting again with ") + (videoCodecList() || "JPEG"));
   closeDecoder();
   if (ws && ws.inWindow) {  // apksim's window has the app: only this tab's view of it starts again, or goes
     if (ws.claim) attachHere({ id: sessionId });
@@ -1487,7 +1490,7 @@ function onStill(buf, sock, w, h, presented, encode) {
     showStill();
   }).catch(e => {
     stillCounts.stillsFailed++;
-    log("still frame: " + (e && e.message || e));
+    log(tr("still frame: ") + (e && e.message || e));
     if (pendingStill === s) dropStill();
   });
 }
@@ -1501,7 +1504,7 @@ function showStill(late) {
   clearTimeout(stillTimer); stillTimer = 0;
   pendingStill = null;
   if (s.seq !== videoSeq || s.sock !== ws || ended) { s.image.close(); stillCounts.stillsDropped++; if (s.sock === ws) send("ack"); return; }
-  if (decoding.length) log("still frame: drawn with " + decoding.length + " video frame(s) held in the decoder");
+  if (decoding.length) log(tr("still frame: drawn with ") + decoding.length + tr(" video frame(s) held in the decoder"));
   stillSeq = s.seq;
   present(s.image, s.w, s.h, s.presented, s.encode, s.bytes, s.sock, true);
 }
@@ -1626,7 +1629,7 @@ function addSkin(k, from) {
   // One menu entry per name: the server's title, else this Mac's.
   if ([...$("skin").options].some(o => o.value === k.name)) return;
   const o = document.createElement("option");
-  o.value = k.name; o.textContent = k.title + (from === "mac" ? " (this Mac)" : "");
+  o.value = k.name; o.textContent = k.title + (from === "mac" ? tr(" (this Mac)") : "");
   $("skin").appendChild(o);
 }
 function showChosenSkin() {
@@ -1641,7 +1644,7 @@ async function loadSkins() {
   try {
     const r = await fetch(withToken("api/skins"));
     if (r.ok) for (const k of await r.json()) addSkin(k, "server");
-  } catch (e) { log("could not list skins: " + e); }
+  } catch (e) { log(tr("could not list skins: ") + e); }
   showChosenSkin();
 }
 // The agent's skins, for a site it trusts (it answers 403 otherwise): listed after the server's, once beamSetup has
@@ -1662,7 +1665,7 @@ $("skin").onchange = () => {
   const live = ws && ws.readyState <= 1 && !ended;
   // A live session keeps its device: the frame shows if it fits, and Start again runs on the skin's device.
   skin.active = k ? k.name : "";
-  if (live && k) log("skin " + k.title + ": its device (" + k.device + ") applies from the next Start");
+  if (live && k) log(tr("skin ") + k.title + tr(": its device (") + k.device + tr(") applies from the next Start"));
   fit();
 };
 async function skinUrl(k, file) {
@@ -1759,7 +1762,7 @@ function skinFit() {
     img.hidden = true; img.dataset.src = want; img.removeAttribute("src");
     // Shown only if the layout still wants it: Fill, No skin or another skin since leave dataset.src elsewhere.
     skinUrl(k, file).then(u => { if (img.dataset.src === want) { img.src = u; fit(); } })
-      .catch(e => log("skin " + k.name + ": " + e.message));
+      .catch(e => log(tr("skin ") + k.name + ": " + e.message));
   } else if (img.getAttribute("src")) img.hidden = false;
   if (k.mask) {
     // The canvas and the black behind it both take the screen's shape: a round face leaves the corners clear.
@@ -1771,7 +1774,7 @@ function skinFit() {
         el.style.maskImage = el.style.webkitMaskImage = "url(" + u + ")";
         el.style.maskSize = el.style.webkitMaskSize = "100% 100%";
       }
-    }).catch(e => log("skin " + k.name + " mask: " + e.message));
+    }).catch(e => log(tr("skin ") + k.name + tr(" mask: ") + e.message));
   } else {
     for (const el of [canvas, hole]) el.style.maskImage = el.style.webkitMaskImage = "";
   }
@@ -1851,14 +1854,14 @@ $("showSim").onclick = () => send("window front");
 function inWindow(on) {
   if (ws) { ws.inWindow = on; if (!on) ws.claim = false; }
   $("windowRow").hidden = !beam.attach || !(ws && ws.onMac);
-  $("toWindow").textContent = on ? "Take it back into this tab" : "Keep it in apksim's window";
-  $("toWindow").title = on ? "Hide apksim's window: this tab has the session again, and closing it ends the session"
-    : "Move this session to apksim's window on this Mac: it runs on when this tab closes, and a tab can take it back";
+  $("toWindow").textContent = on ? tr("Take it back into this tab") : tr("Keep it in apksim's window");
+  $("toWindow").title = on ? tr("Hide apksim's window: this tab has the session again, and closing it ends the session")
+    : tr("Move this session to apksim's window on this Mac: it runs on when this tab closes, and a tab can take it back");
 }
 $("toWindow").onclick = () => send(ws && ws.inWindow ? "attach" : "detach");
 // This tab let go of a session the window has: the way back, once the agent has seen this tab leave.
 function leftInWindow(id = sessionId, app = startedApp) {
-  overlay("Running on in apksim's window.", "Take it back into this tab", () => attachHere({ id }, app));
+  overlay(tr("Running on in apksim's window."), tr("Take it back into this tab"), () => attachHere({ id }, app));
   setTimeout(listDetached, 1000);
 }
 // Which of this site's apps the sessions in apksim's window run, as this browser moved them there: the agent knows a
@@ -1883,7 +1886,7 @@ async function listDetached() {
   $("detachedList").replaceChildren(...list.map(d => {
     const row = document.createElement("div"), b = document.createElement("button");
     row.className = "row"; row.dataset.id = d.id;
-    b.textContent = "Take " + d.app + " back into this tab";
+    b.textContent = tr("Take ") + d.app + tr(" back into this tab");
     b.disabled = !!attaching && attaching.gen === startGen;
     b.onclick = () => attachHere(d);
     row.append(b);
@@ -1903,7 +1906,7 @@ async function offerDetached(app) {
   if (!d || gen !== startGen || app !== state.app) return false;  // the card or Start was quicker, or another app chosen
   $("empty").hidden = true; $("bezel").hidden = false;
   // Its screen stays as it is: the address's link waits in the field beside Open.
-  overlay(d.app + " is running in apksim's window on this Mac." + (state.open ? " Once it is back, Open goes to the link you came with." : ""), "Take it back into this tab", () => attachHere(d, app));
+  overlay(d.app + tr(" is running in apksim's window on this Mac.") + (state.open ? tr(" Once it is back, Open goes to the link you came with.") : ""), tr("Take it back into this tab"), () => attachHere(d, app));
   fit();
   return true;
 }
@@ -1932,16 +1935,16 @@ async function attachHere(d, app) {
   let gen = running ? startGen : letGo();
   const current = () => gen === startGen && seq === attachSeq;  // else Stop, Start or another of the card's came meanwhile
   const buttons = off => { for (const b of $("detachedList").querySelectorAll("button")) b.disabled = off; };
-  say("Taking it back into this tab…");
+  say(tr("Taking it back into this tab…"));
   if (!running) macStart = gen;
   attaching = { gen, id: d.id, app };
   buttons(true); refresh();
-  const asked = whileAsking(gen, say, "whether this site may show the app in its tab again", "Allowed, taking it back…");
+  const asked = whileAsking(gen, say, tr("whether this site may show the app in its tab again"), tr("Allowed, taking it back…"));
   try {
     const g = await okJson(fetch(beam.url + "/beam/start", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ protocol: beam.protocol, attach: d.id }) }));
     if (!current()) return;  // the window keeps it
-    if (running) { gen = letGo(); overlay("Taking it back into this tab…"); }
+    if (running) { gen = letGo(); overlay(tr("Taking it back into this tab…")); }
     startedApp = app;
     if (app && app !== state.app) { state.app = $("app").value = app; offerAppDevice(); }
     if (app && params.get("app") && params.get("app") !== app) {  // a reload comes back to this app, not the last one
@@ -1962,8 +1965,8 @@ async function attachHere(d, app) {
     setTimeout(listDetached, 1000);  // the others, and one this tab showed until now
   } catch (e) {
     if (!current()) return;
-    log("could not take it back: " + e.message);
-    if (!running) { macStart = 0; ended = true; overlay("Could not take it back: " + e.message); }
+    log(tr("could not take it back: ") + e.message);
+    if (!running) { macStart = 0; ended = true; overlay(tr("Could not take it back: ") + e.message); }
     listDetached();
   } finally {
     asked.done();
@@ -2078,7 +2081,7 @@ keys.addEventListener("compositionend", () => setTimeout(takeText, 0));
 
 // ---------------------------------------------------------------- device controls
 $("back").onclick = () => { send("back"); markInput(); };
-$("home").onclick = () => { send("home"); onHome = true; overlay("Home screen. Click to return to the app."); };
+$("home").onclick = () => { send("home"); onHome = true; overlay(tr("Home screen. Click to return to the app.")); };
 $("overlay").addEventListener("pointerdown", () => { if (onHome) { onHome = false; send("resume"); overlay(null); keys.focus(); } });
 // A square display's frames keep their size after a turn, so nothing else would lay the frame out again.
 $("rotl").onclick = () => { skin.turns = (skin.turns + 3) % 4; send("rotate left"); setTimeout(fit, 400); };
@@ -2088,7 +2091,7 @@ $("dark").onchange = () => { state.appearance = $("dark").checked ? "dark" : "li
 $("fontscale").onchange = () => { state.fontscale = $("fontscale").value === "1" ? "" : $("fontscale").value; send("fontscale " + $("fontscale").value); };
 $("locale").onchange = () => {
   const v = $("locale").value.trim();
-  if (v && !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(v)) { log("locale: use a form such as fr or fr-FR"); return; }
+  if (v && !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(v)) { log(tr("locale: use a form such as fr or fr-FR")); return; }
   state.locale = v;
   send("locale " + (v || "en-US"));
 };
@@ -2099,34 +2102,34 @@ $("url").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
 function appLink(d) {
   if (typeof d.link !== "string" || !/^https?:\/\//i.test(d.link)) return;
   const signIn = typeof d.redirect === "string" && d.redirect;
-  $("applinkTitle").textContent = signIn ? "The app asks you to sign in" : "The app opened a link";
+  $("applinkTitle").textContent = signIn ? tr("The app asks you to sign in") : tr("The app opened a link");
   let host = "";
   try { host = new URL(d.link).host; } catch (e) { return; }
   // The site first, whole: the address may be long, and where it leads is what the visitor should read.
   $("applinkText").textContent = host + " \u2014 " + (d.link.length > 300 ? d.link.slice(0, 300) + "..." : d.link);
   $("applinkOpen").href = d.link;
-  $("applinkOpen").textContent = signIn ? "Open the sign-in page" : "Open in a new tab";
+  $("applinkOpen").textContent = signIn ? tr("Open the sign-in page") : tr("Open in a new tab");
   $("applinkBack").hidden = !signIn;
   if (signIn) {
     const to = d.redirect.split("?")[0];
-    $("applinkHint").textContent = "When the sign-in ends, the browser tries to go to an address that starts with " + to
-      + " and cannot show it. Copy that address from its address bar or the error page and paste it here.";
+    $("applinkHint").textContent = tr("When the sign-in ends, the browser tries to go to an address that starts with ") + to
+      + tr(" and cannot show it. Copy that address from its address bar or the error page and paste it here.");
     $("applinkUrl").value = "";
   }
   $("applink").hidden = false;
-  log(signIn ? "the app opened a sign-in page: open it, then paste the final address" : "the app opened a link");
+  log(signIn ? tr("the app opened a sign-in page: open it, then paste the final address") : tr("the app opened a link"));
 }
 $("applinkClose").onclick = () => { $("applink").hidden = true; };
 $("applinkSend").onclick = () => {
   const v = $("applinkUrl").value.trim();
-  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\S{1,2000}$/.test(v)) { log("that is not an address the app can take"); return; }
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\S{1,2000}$/.test(v)) { log(tr("that is not an address the app can take")); return; }
   send("open " + v);
   $("applink").hidden = true;
 };
 $("permAllow").onclick = () => { send("permission allow"); $("permission").hidden = true; };
 $("permDeny").onclick = () => { send("permission deny"); $("permission").hidden = true; };
 $("copy").onclick = async () => {
-  if (!startedApp && !viewer && ws && !ended) { log("no link: this site does not list the app this session runs"); return; }
+  if (!startedApp && !viewer && ws && !ended) { log(tr("no link: this site does not list the app this session runs")); return; }
   const q = new URLSearchParams({ app: state.app, device: $("device").value });
   if (state.appearance === "dark") q.set("appearance", "dark");
   for (const k of ["locale", "fontscale", "open"]) if (state[k]) q.set(k, state[k]);
@@ -2137,8 +2140,8 @@ $("copy").onclick = async () => {
   if (frameW && frameH) q.set("orientation", frameW > frameH ? "landscape" : "portrait");
   const link = location.origin + base + "?" + q;
   $("link").value = link;
-  try { await navigator.clipboard.writeText(link); log("link copied (people without the token cookie need the token link once)"); }
-  catch (e) { $("linkbox").hidden = false; $("link").select(); log("copy the link from the box"); }
+  try { await navigator.clipboard.writeText(link); log(tr("link copied (people without the token cookie need the token link once)")); }
+  catch (e) { $("linkbox").hidden = false; $("link").select(); log(tr("copy the link from the box")); }
 };
 
 // ---------------------------------------------------------------- beam (docs/beam.md)
@@ -2186,7 +2189,7 @@ async function beamSetup() {
     if (h && (pref() === "mac" || pref() === null && h.trusted)) $("runOn").value = "mac";
   }
 }
-const BEAM_ASK = "Allow this site to reach apps on this device (the browser asks), then it runs on this Mac.";
+const BEAM_ASK = tr("Allow this site to reach apps on this device (the browser asks), then it runs on this Mac.");
 async function beamHello(asked) {
   // What the overlay showed before this one (Stopped and its Start again, the Home screen): put back once the browser has
   // its answer, unless something else replaced this one meanwhile (a frame, a click on Home's overlay).
@@ -2205,21 +2208,21 @@ async function beamHello(asked) {
     if (!(common >= Math.max(beam.min, amin))) {
       // No protocol in common: say which side is behind, in the menu itself, and run on the server.
       const older = amax < beam.min;
-      macUnavailable(older ? "update apksim (brew upgrade apksim)" : "this site's apksim is older",
-        older ? "This Mac's apksim (" + h.apksim + ") is older than this site's: update it with brew upgrade apksim, then reload"
-          : "This Mac's apksim (" + h.apksim + ") no longer speaks this site's older protocol: the site's apksim needs updating");
-      log("this Mac's apksim " + h.apksim + " speaks protocols " + amin + "-" + amax + ", this page " + beam.min + "-" + beam.max + ": "
-        + (older ? "update it (brew upgrade apksim)" : "this site's apksim is older than this Mac's") + "; it runs on the server");
+      macUnavailable(older ? tr("update apksim (brew upgrade apksim)") : tr("this site's apksim is older"),
+        older ? tr("This Mac's apksim (") + h.apksim + tr(") is older than this site's: update it with brew upgrade apksim, then reload")
+          : tr("This Mac's apksim (") + h.apksim + tr(") no longer speaks this site's older protocol: the site's apksim needs updating"));
+      log(tr("this Mac's apksim ") + h.apksim + tr(" speaks protocols ") + amin + "-" + amax + tr(", this page ") + beam.min + "-" + beam.max + ": "
+        + (older ? tr("update it (brew upgrade apksim)") : tr("this site's apksim is older than this Mac's")) + tr("; it runs on the server"));
       return null;
     }
     beam.attach = h.attach === true && !embed;  // what runs in an embedded page is its host's to say
     beam.protocol = common; beam.ok = true; beam.inspect = h.inspect === "optional" || h.inspect === "on"; beam.adb = h.adb === true;
     if (asked) listDetached();
     if (h.trusted) loadMacSkins();  // found (now, or again after the browser's prompt): its skins, if it trusts this site
-    log("apksim " + h.apksim + " on this Mac" + (h.trusted ? "" : ": it asks before this site runs its first app there"));
+    log("apksim " + h.apksim + tr(" on this Mac") + (h.trusted ? "" : tr(": it asks before this site runs its first app there")));
     return h;
   } catch (e) {
-    if (asked) { covered(); log("no apksim on this Mac (run `apksim beam`, docs/beam.md): " + e.message); }
+    if (asked) { covered(); log(tr("no apksim on this Mac (run `apksim beam`, docs/beam.md): ") + e.message); }
     return null;
   }
 }
@@ -2244,7 +2247,7 @@ function offerVersion(h) {
   }
 }
 function followSwitch(promise) {
-  beam.switching = promise.catch(e => log("this Mac's apksim: " + e.message))
+  beam.switching = promise.catch(e => log(tr("this Mac's apksim: ") + e.message))
     .finally(() => { beam.switching = null; beam.phase = ""; versionButton(); });
   versionButton();
 }
@@ -2252,7 +2255,7 @@ function versionButton() {
   const b = $("macVersion"), onMac = !!(ws && ws.onMac && ws.readyState <= 1 && !ended);
   b.hidden = !beam.offer && !beam.switching;
   b.disabled = !!beam.switching;
-  if (!beam.switching) b.textContent = "Use apksim " + beam.site + (onMac ? " after this session" : " on this Mac");
+  if (!beam.switching) b.textContent = tr("Use apksim ") + beam.site + (onMac ? tr(" after this session") : tr(" on this Mac"));
 }
 $("macVersion").onclick = () => {
   if (beam.switching) return;
@@ -2261,8 +2264,8 @@ $("macVersion").onclick = () => {
 };
 async function switchVersion(to, when) {
   beam.phase = "asking"; beam.after = when === "after";
-  $("macVersion").textContent = "Confirm on this Mac…";
-  log("apksim is asking on this Mac whether to switch from " + beam.mac + " to " + to + " (its dialog may be behind other windows)");
+  $("macVersion").textContent = tr("Confirm on this Mac…");
+  log(tr("apksim is asking on this Mac whether to switch from ") + beam.mac + tr(" to ") + to + tr(" (its dialog may be behind other windows)"));
   const a = await (await fetch(beam.url + "/beam/version", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ version: to, when }) })).json();
   if (a.result !== "accepted" && a.result !== "same") {
@@ -2282,9 +2285,9 @@ async function versionArrives(to) {
       const st = await (await fetch(beam.url + "/beam/version")).json();
       if (st.version === to) break;  // the new agent already, started between the two requests
       beam.phase = st.state;
-      if (st.state === "fetching") say("Getting apksim " + to + "…");
-      else if (st.state === "waiting") say("apksim " + to + " after the sessions on this Mac");
-      else if (st.state === "restarting") say("Switching to apksim " + to + "…");
+      if (st.state === "fetching") say(tr("Getting apksim ") + to + "…");
+      else if (st.state === "waiting") say("apksim " + to + tr(" after the sessions on this Mac"));
+      else if (st.state === "restarting") say(tr("Switching to apksim ") + to + "…");
       else if (st.state !== "asking") throw Object.assign(new Error(st.error || "the switch to " + to + " did not happen"), { over: true });
     } catch (e) {
       beam.phase = e.over ? "" : "restarting";
@@ -2292,9 +2295,9 @@ async function versionArrives(to) {
     }
     await pause(beam.phase === "waiting" ? 1000 : 500);
   }
-  log("this Mac now runs apksim " + to + " (apksim use default goes back)");
+  log(tr("this Mac now runs apksim ") + to + tr(" (apksim use default goes back)"));
   const o = $("runOn").querySelector('option[value="mac"]');  // a version with no protocol in common had disabled it
-  o.disabled = false; o.textContent = "On this Mac"; o.title = "";
+  o.disabled = false; o.textContent = tr("On this Mac"); o.title = "";
   await beamHello(false);
 }
 // A start on this Mac during a switch runs on the new version. Not held for long by one that waits for sessions to end:
@@ -2303,14 +2306,14 @@ async function versionSettled(gen, say) {
   let waited = 0;
   while (beam.switching && gen === startGen && beam.phase !== "asking") {
     if ((beam.phase === "waiting" || beam.phase === "fetching" && beam.after) && (waited += 200) > 3000) return;
-    say("Switching this Mac's apksim to another version…");
+    say(tr("Switching this Mac's apksim to another version…"));
     await new Promise(done => setTimeout(done, 200));
   }
 }
 // "On this Mac" in the menu, disabled with the reason (a version mismatch): the session stays on the server.
 function macUnavailable(label, title) {
   const o = $("runOn").querySelector('option[value="mac"]');
-  o.disabled = true; o.textContent = "On this Mac: " + label; o.title = title;
+  o.disabled = true; o.textContent = tr("On this Mac: ") + label; o.title = title;
   if ($("runOn").value === "mac") { $("runOn").value = "server"; pref("server"); }
 }
 async function okJson(p) {
@@ -2323,10 +2326,10 @@ async function startOnMac(q, gen) {
   try {
     await versionSettled(gen, overlay);
     if (gen !== startGen) return;
-    overlay("Starting on this Mac…");
+    overlay(tr("Starting on this Mac…"));
     const g = await macGrant(q, gen, overlay);
     if (!g || gen !== startGen) return;
-    log("running on this Mac");
+    log(tr("running on this Mac"));
     const lq = new URLSearchParams(q);
     lq.set("app", g.app); lq.set("token", g.token); lq.set("protocol", beam.protocol);
     macStart = 0;
@@ -2334,7 +2337,7 @@ async function startOnMac(q, gen) {
   } catch (e) {
     if (gen !== startGen) return;
     macStart = 0;
-    log("this Mac: " + e.message + ": running on the server instead");
+    log(tr("this Mac: ") + e.message + tr(": running on the server instead"));
     openSocket(serverSocketUrl(q), false);
   } finally {
     if (macStart === gen) macStart = 0;
@@ -2354,8 +2357,8 @@ function whileAsking(gen, say, what, then) {
         const h = await (await fetch(beam.url + "/beam/hello")).json();
         if (!waiting || gen !== startGen) break;
         if (h.asking && !asked.seen) {
-          say("apksim is asking on this Mac: choose Allow in its dialog (it may be behind other windows).");
-          log("apksim is asking on this Mac " + what + ": waiting for its owner");
+          say(tr("apksim is asking on this Mac: choose Allow in its dialog (it may be behind other windows)."));
+          log(tr("apksim is asking on this Mac ") + what + tr(": waiting for its owner"));
         } else if (!h.asking && asked.seen) say(then);
         asked.seen = !!h.asking;
       } catch (e) { break; }
@@ -2373,7 +2376,7 @@ async function macGrant(q, gen, say, data) {
   // The agent asks its owner the first time this site runs an app there (a prompt on the Mac): this waits for it.
   // With the server's ticket and its download address the agent fetches a build it lacks itself (docs/beam.md,
   // phase 2); behind a sign-in it cannot pass, it asks this tab to send it instead (need: upload).
-  const asked = whileAsking(gen, say, "whether this site may run apps there", "Allowed, starting…");
+  const asked = whileAsking(gen, say, tr("whether this site may run apps there"), tr("Allowed, starting…"));
   let g;
   try {
     g = await okJson(fetch(beam.url + "/beam/start", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -2384,14 +2387,14 @@ async function macGrant(q, gen, say, data) {
         // Issue 397: an adb device on this Mac's loopback, where its owner allows one (apksim beam config allow-adb on).
         ...(beam.adb && new URLSearchParams(location.search).get("adb") !== "0" ? { adb: true } : {}) }) }));
   } finally { asked.done(); }
-  if (asked.seen && gen === startGen) say("Allowed, starting…");  // never over a Stop's overlay or a newer session
-  if (g.via === "download") log("this Mac downloaded the app from this server");
-  if (g.why) log("this Mac could not download the app itself (" + g.why + "): this tab sends it");
+  if (asked.seen && gen === startGen) say(tr("Allowed, starting…"));  // never over a Stop's overlay or a newer session
+  if (g.via === "download") log(tr("this Mac downloaded the app from this server"));
+  if (g.why) log(tr("this Mac could not download the app itself (") + g.why + tr("): this tab sends it"));
   if (gen !== startGen) return null;
   if (g.need === "upload") {
-    say("Sending the app to this Mac (" + Math.max(1, Math.round(info.size / 1048576)) + " MB)…");
+    say(tr("Sending the app to this Mac (") + Math.max(1, Math.round(info.size / 1048576)) + " MB)…");
     const r = await fetch(withToken("api/apps/" + encodeURIComponent(app) + "/apk"));
-    if (!r.ok) throw new Error("the server would not send the APK: " + (await r.text()).trim());
+    if (!r.ok) throw new Error(tr("the server would not send the APK: ") + (await r.text()).trim());
     const apk = await r.blob();
     if (gen !== startGen) return null;
     g = await okJson(fetch(beam.url + "/beam/upload?upload=" + encodeURIComponent(g.upload), { method: "POST", body: apk }));
@@ -2400,10 +2403,10 @@ async function macGrant(q, gen, say, data) {
   // A moved session's data the agent could not download itself (behind a sign-in, issue 173; protocol 2): this tab
   // fetches the pack with its own credentials and sends it, as it does the APK.
   if (g.need === "data") {
-    log("this Mac could not download the app's data itself (" + g.dataWhy + "): this tab sends it");
-    say("Sending its data to this Mac…");
+    log(tr("this Mac could not download the app's data itself (") + g.dataWhy + tr("): this tab sends it"));
+    say(tr("Sending its data to this Mac…"));
     const r = await fetch(data.url + "?ticket=" + encodeURIComponent(data.ticket));
-    if (!r.ok) throw new Error("the server would not send its data: " + ((await r.text()).trim() || "HTTP " + r.status));
+    if (!r.ok) throw new Error(tr("the server would not send its data: ") + ((await r.text()).trim() || "HTTP " + r.status));
     const pack = await r.blob();
     if (gen !== startGen) return null;
     g = await okJson(fetch(beam.url + "/beam/upload-data?upload=" + encodeURIComponent(g.dataUpload), { method: "POST", body: pack }));
@@ -2416,7 +2419,7 @@ function macFallback(sock, why) {
   if (!sock.fallback || frameW || sock.gen !== startGen || ended) return false;
   const q = sock.fallback; sock.fallback = null;
   if (ws === sock) { ws = null; socketClosed(sock); sock.close(); }
-  log("this Mac: " + why + ": running on the server instead");
+  log(tr("this Mac: ") + why + tr(": running on the server instead"));
   openSocket(serverSocketUrl(q), false);
   return true;
 }
@@ -2473,14 +2476,14 @@ function getMacWait(on) {
   if (!on) getMac.claim = 0;
   getMac.waiting = on ? Date.now() : 0;
   $("getMacGo").disabled = !!on;
-  $("getMacGo").textContent = on ? "Waiting for apksim…" : "Continue on this Mac";
+  $("getMacGo").textContent = on ? tr("Waiting for apksim…") : tr("Continue on this Mac");
 }
 // This Mac's agent answered: the menu's own move (or, with no session running, the menu set for the next Start).
 function getMacFound() {
   getMacWait(false);
   $("getMac").hidden = true;
   const running = ws && ws.readyState <= 1 && !ended && frameW && !ws.onMac;
-  log("apksim answered on this Mac: " + (running ? "this session moves there" : "Start runs the app there"));
+  log(tr("apksim answered on this Mac: ") + (running ? tr("this session moves there") : tr("Start runs the app there")));
   $("runOn").value = "mac";
   $("runOn").onchange();
 }
@@ -2495,21 +2498,21 @@ $("getMacGo").onclick = async () => {
   if (!live()) return;
   if (perm === "denied") {
     getMacWait(false); getMac.on = false;
-    getMacSay("This browser keeps this site from reaching apps on this Mac: allow it in the site's settings, then reload.");
+    getMacSay(tr("This browser keeps this site from reaching apps on this Mac: allow it in the site's settings, then reload."));
     return;
   }
   // Asked again while the browser's prompt is unanswered, each look would bring the prompt back: only once allowed.
-  if (perm !== "granted") { getMacWait(false); getMacSay("Allow this site to reach apps on this device when the browser asks, then Continue on this Mac."); return; }
+  if (perm !== "granted") { getMacWait(false); getMacSay(tr("Allow this site to reach apps on this device when the browser asks, then Continue on this Mac.")); return; }
   if (macOption().disabled) { getMacWait(false); getMacSay(macOption().title); return; }  // an apksim this page cannot speak with
   getMacWait(true);  // keeps the claim
   const since = getMac.waiting;
-  getMacSay("Waiting for apksim on this Mac. Run the commands above in Terminal: this page goes on by itself.");
+  getMacSay(tr("Waiting for apksim on this Mac. Run the commands above in Terminal: this page goes on by itself."));
   while (live()) {
     await new Promise(done => setTimeout(done, GETMAC_POLL_MS));
     if (!live()) return;
     const state = Date.now() - since > GETMAC_WAIT_MS ? "" : await loopbackState();
     if (!live()) return;
-    if (state !== "granted") { getMacWait(false); getMacSay("Stopped waiting. Continue on this Mac asks again."); return; }
+    if (state !== "granted") { getMacWait(false); getMacSay(tr("Stopped waiting. Continue on this Mac asks again.")); return; }
     const h = await beamHello(false);
     if (!live()) return;
     if (h) { getMacFound(); return; }
@@ -2518,8 +2521,8 @@ $("getMacGo").onclick = async () => {
 };
 $("getMacCopy").onclick = async () => {
   const text = $("getMacCmd").textContent;
-  try { await navigator.clipboard.writeText(text); getMacSay(getMac.claim ? $("getMacState").textContent : "Copied. Paste it in Terminal, then Continue on this Mac."); }
-  catch (e) { getSelection().selectAllChildren($("getMacCmd")); getMacSay("Copy the selected commands (⌘C)."); }
+  try { await navigator.clipboard.writeText(text); getMacSay(getMac.claim ? $("getMacState").textContent : tr("Copied. Paste it in Terminal, then Continue on this Mac.")); }
+  catch (e) { getSelection().selectAllChildren($("getMacCmd")); getMacSay(tr("Copy the selected commands (⌘C).")); }
 };
 $("getMacClose").onclick = () => {
   getMacWait(false); getMacSay("");
@@ -2530,7 +2533,7 @@ $("getMacClose").onclick = () => {
 // Back from Terminal: with the browser's permission already given, one quiet look tells the visitor it is ready.
 addEventListener("focus", async () => {
   if ($("getMac").hidden || getMac.claim || beam.ok || await loopbackState() !== "granted") return;
-  if (await beamHello(false)) getMacSay("apksim is ready on this Mac: Continue on this Mac moves this session there.");
+  if (await beamHello(false)) getMacSay(tr("apksim is ready on this Mac: Continue on this Mac moves this session there."));
 });
 $("keep").onchange = () => send("keep " + ($("keep").checked ? "on" : "off"));
 $("runOn").onchange = async () => {
@@ -2544,7 +2547,7 @@ $("runOn").onchange = async () => {
     // Refused: not shown, now or by the session's timer.
     if (getMac.on && !macOption().disabled) {
       if (await loopbackState() === "denied") { getMac.on = false; clearTimeout(getMac.timer); getMac.timer = 0; }
-      else getMacShow("No apksim answered on this Mac yet.");
+      else getMacShow(tr("No apksim answered on this Mac yet."));
     }
     return;
   }
@@ -2567,7 +2570,7 @@ document.addEventListener("visibilitychange", () => {
 });
 $("share").onclick = async () => {
   const link = new URL("?join=" + encodeURIComponent(sessionId) + "&key=" + encodeURIComponent(shareKey), location.origin + base).href;
-  try { await navigator.clipboard.writeText(link); log("view-only link copied"); }
+  try { await navigator.clipboard.writeText(link); log(tr("view-only link copied")); }
   catch (e) { $("linkbox").hidden = false; $("link").value = link; $("link").select(); }
 };
 if (redirecting) { /* on its way to the folder's address */ }

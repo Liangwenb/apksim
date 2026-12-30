@@ -9,6 +9,16 @@ This page is the spec, then how it is built, then what was measured.
 
 ## Spec
 
+### Language
+
+The page and the comparison view use the first Chinese or English entry in the browser’s language preferences.
+All Chinese regions currently use Simplified Chinese. Other browsers default to English. Add `?lang=zh` or
+`?lang=en` to override the current page. This works in embedded and view-only tabs too. The Android device
+language remains independent. For example, `/?lang=zh&locale=fr-FR` shows Chinese controls for a French device.
+
+The launcher’s help and common `serve` messages use the local terminal language. Run `APKSIM_LANG=zh apksim serve --help`
+or `APKSIM_LANG=en apksim serve --help` to choose it explicitly. API and WebSocket commands stay the same.
+
 ### Command
 
 ```

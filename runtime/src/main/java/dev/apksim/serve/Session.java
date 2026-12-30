@@ -1952,7 +1952,7 @@ final class Session {
     restarts.add(now);
     int n = ++restartCount;
     logLine("[serve] the app restarted its process: launching it again (restart " + n + ")");
-    System.err.printf("[serve] session %s: %s restarted its process, launching it again (restart %d)%n", id, app.name(), n);
+    System.err.printf(Serve.CHINESE ? "[serve] 会话 %s：%s 正在重启（第 %d 次）%n" : "[serve] session %s: %s restarted its process, launching it again (restart %d)%n", id, app.name(), n);
     try {
       Map.Entry<String, Consumer<String>> kept = inspecting() && keepsRules() ? keptRules() : null;
       pendingKept = kept;
@@ -2537,7 +2537,7 @@ final class Session {
       lastTouch = null;
     }
     logLine("[serve] the tab left with a hold: waiting " + serve.rejoinGraceSeconds + " s for it to rejoin");
-    System.err.printf("[serve] session %s held for %d s%n", id, serve.rejoinGraceSeconds);
+    System.err.printf(Serve.CHINESE ? "[serve] 会话 %s 保留 %d 秒%n" : "[serve] session %s held for %d s%n", id, serve.rejoinGraceSeconds);
     liftTouch(touch);
     if (viewers != null) viewers.text("p reconnecting");
     synchronized (this) {
@@ -2602,7 +2602,7 @@ final class Session {
     }
     old.abort();  // closed by the browser already: its descriptor goes now, not when the session ends
     logLine("[serve] the tab rejoined");
-    System.err.printf("[serve] session %s rejoined%n", id);
+    System.err.printf(Serve.CHINESE ? "[serve] 已重新加入会话 %s%n" : "[serve] session %s rejoined%n", id);
     return null;
   }
 
@@ -2742,7 +2742,7 @@ final class Session {
             }
             serve.warmStandby();
           });
-          System.err.printf("[serve] session %s: %s first frame after %d ms%n", id, app.name(), firstFrameMillis);
+          System.err.printf(Serve.CHINESE ? "[serve] 会话 %s：%s 首帧耗时 %d 毫秒%n" : "[serve] session %s: %s first frame after %d ms%n", id, app.name(), firstFrameMillis);
         }
         boolean video = isVideo();
         if (!video) lastJpeg = frame;
@@ -4010,7 +4010,7 @@ final class Session {
       }
       log = null;
     }
-    System.err.printf("[serve] session %s ended%s%n", id, why == null ? "" : " (" + why + ")");
+    System.err.printf(Serve.CHINESE ? "[serve] 会话 %s 已结束%s%n" : "[serve] session %s ended%s%n", id, why == null ? "" : " (" + why + ")");
   }
 
   /** Quit, then kill after 5 s; then close the connections and erase the data slot. */

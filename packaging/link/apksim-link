@@ -11,9 +11,13 @@ if [[ ! -x "$root/runtime/work/jre/bin/java" || ! -x "$root/runtime/apksim" ]]; 
 fi
 config="$HOME/Library/Application Support/apksim-link"
 last="$config/last-apk"
+export APKSIM_NO_TRAIN=1 APKSIM_STANDBY=0 APKSIM_NO_PIN=1
 case "${1:-}" in
+  # serve 是独立子命令，不能把它当成 APK 路径，也不能在它前面加应用启动参数。
+  serve) exec "$root/runtime/apksim" "$@" ;;
   -h|--help)
     printf '%s\n' 'apksim-link               运行上次选择的 APK，首次启动时选择文件' \
+      'apksim-link serve         在浏览器中运行 APK，使用 serve --help 查看选项' \
       'apksim-link --select      重新选择 APK' \
       'apksim-link "/路径/应用.apk"  运行并记住指定 APK' \
       'apksim-link --permissions ask "/路径/应用.apk"  本次按需询问权限'
@@ -41,5 +45,4 @@ if [[ $# == 1 && "$1" != -* ]]; then
   fi
   set -- "$apk"
 fi
-export APKSIM_NO_TRAIN=1 APKSIM_STANDBY=0 APKSIM_NO_PIN=1
 exec "$root/runtime/apksim" --permissions grant --jvm -Xmx1024m "$@"

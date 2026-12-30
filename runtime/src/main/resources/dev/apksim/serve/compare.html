@@ -102,6 +102,7 @@ const redirecting = !location.pathname.endsWith("/");
 if (redirecting) location.replace(location.pathname + "/" + location.search + location.hash);
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+/*apksim:language*/
 const base = location.pathname.replace(/[^/]*$/, "");
 const ids = (params.get("compare") || "").split(",");
 // Framed with embed=1 (docs/serve.md "Embedding"), the token comes in the address and goes on each request as ?token=: a
@@ -175,31 +176,31 @@ class Side {
     if (reqCodec) q.set("codec", reqCodec);
     if (reqCodec && stillOk) q.set("still", "1");
     this.reset();
-    this.say("Starting…");
+    this.say(tr("Starting…"));
     const sock = this.sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + base + withToken("ws?" + q));
     sock.binaryType = "arraybuffer";
     sock.onopen = () => { if (document.visibilityState === "hidden") this.send("maxfps 1"); };
     sock.onmessage = e => { if (sock === this.sock) typeof e.data === "string" ? this.text(e.data) : this.frame(e.data); };
-    sock.onclose = () => { if (sock === this.sock && !ended) end("the session of " + this.tag() + " closed", this); };
+    sock.onclose = () => { if (sock === this.sock && !ended) end(tr("the session of ") + this.tag() + tr(" closed"), this); };
   }
   tag() { return this.key.toUpperCase() + (this.name ? " (" + this.name + ")" : ""); }
   send(cmd) { if (this.sock && this.sock.readyState === 1 && !ended) this.sock.send(cmd); }
   close() { const s = this.sock; this.sock = null; this.closeDecoder(); if (s) try { s.close(); } catch (e) { /* closed */ } }
   text(t) {
     const kind = t[0], body = t.slice(2);
-    if (kind === "p") { if (!this.w) this.say(body.charAt(0).toUpperCase() + body.slice(1) + "…"); }
+    if (kind === "p") { if (!this.w) this.say(sessionMessage(body, "…")); }
     else if (kind === "i") {
       const i = JSON.parse(body); this.sessionId = i.id; this.up = true;
       if (!this.label) this.name = i.app;
       $("name" + this.key.toUpperCase()).textContent = this.name;
-      log(this.key.toUpperCase() + ": session " + i.id + ", " + i.app + " on " + i.device);
+      log(this.key.toUpperCase() + tr(": session ") + i.id + ", " + i.app + tr(" on ") + i.device);
       if (i.device) devices(i.device);
     }
     else if (kind === "c") this.mode = body === "vp9" || body === "h264" ? body : "jpeg";
-    else if (kind === "q") { this.ask.hidden = false; this.ask.firstChild.textContent = this.key.toUpperCase() + " asks for: " + body; }
+    else if (kind === "q") { this.ask.hidden = false; this.ask.firstChild.textContent = this.key.toUpperCase() + tr(" asks for: ") + body; }
     else if (kind === "r") log(this.key.toUpperCase() + ": " + body);
     else if (kind === "x") {
-      const why = body.charAt(0).toUpperCase() + body.slice(1) + ".";
+      const why = sessionMessage(body, ".");
       if (/^all \d+ sessions are in use/.test(body)) {
         // Our own sessions just closed (Stop and Start, the JPEG fallback) hold their places until their instances have
         // exited: tried again, a little later each time, as the main page does. Otherwise the server really is full.
@@ -207,12 +208,12 @@ class Side {
           busyTries++;
           const mine = gen;
           for (const s of sides) s.close();
-          log("waiting for the previous sessions to end (" + busyTries + ")");
+          log(tr("waiting for the previous sessions to end (") + busyTries + ")");
           clearTimeout(retryTimer);
           retryTimer = setTimeout(() => { retryTimer = 0; if (gen === mine && !ended) startBoth(true); }, 500 * 2 ** (busyTries - 1));
           return;
         }
-        end("A comparison needs two sessions and the server has no second one free (" + body + ")", this);
+        end(tr("A comparison needs two sessions and the server has no second one free (") + sessionMessage(body) + ")", this);
       }
       else end(why, this);
     }
@@ -300,7 +301,7 @@ class Side {
             if (d !== this.decoder) return;
             if (e.name === "NotSupportedError") {
               if (this.mode === "vp9") vp9Ok = false; else h264Ok = false;
-              log("video: this browser cannot decode " + this.mode + ": starting again with " + (videoCodecList() || "JPEG"));
+              log(tr("video: this browser cannot decode ") + this.mode + ": starting again with " + (videoCodecList() || "JPEG"));
               startBoth();
             }
             else this.lost(e.message);
@@ -338,9 +339,9 @@ async function startBoth(retry) {
   gen++; ended = false;
   if (A.sock || B.sock) lastOwnClose = Date.now();
   for (const s of sides) s.close();
-  $("ovD").hidden = false; $("ovD").textContent = "Waiting for both screens…";
+  $("ovD").hidden = false; $("ovD").textContent = tr("Waiting for both screens…");
   for (const s of sides) s.open();
-  $("stop").textContent = "Stop";
+  $("stop").textContent = tr("Stop");
 }
 // One ends, both end: a comparison with a side missing says nothing. `why` is shown on the side that ended it.
 function end(why, from) {
@@ -351,12 +352,12 @@ function end(why, from) {
   log(why);
   for (const s of sides) {
     s.close();
-    s.say(s === from ? why : "Stopped: the other session ended.", "Start again", startBoth);
+    s.say(s === from ? why : tr("Stopped: the other session ended."), tr("Start again"), startBoth);
   }
-  $("stop").textContent = "Start";
-  const sum = $("sum"); sum.className = ""; sum.textContent = "Comparison ended";
+  $("stop").textContent = tr("Start");
+  const sum = $("sum"); sum.className = ""; sum.textContent = tr("Comparison ended");
 }
-$("stop").onclick = () => { if (ended) startBoth(); else end("Stopped.", A); };
+$("stop").onclick = () => { if (ended) startBoth(); else end(tr("Stopped."), A); };
 addEventListener("pagehide", () => { for (const s of sides) s.close(); });
 document.addEventListener("visibilitychange", () => {
   for (const s of sides) s.send(document.visibilityState === "hidden" ? "maxfps 1" : "maxfps 120");
@@ -373,7 +374,7 @@ function compute() {
   if (A.w !== B.w || A.h !== B.h) {
     diff = { count: -1, total: 0, pct: 0, box: null, sameSize: false, at: Date.now(), computed: true };
     $("ovD").hidden = false;
-    $("ovD").textContent = "The screens are different sizes (A " + A.w + "×" + A.h + ", B " + B.w + "×" + B.h + "): no pixel comparison.";
+    $("ovD").textContent = tr("The screens are different sizes (A ") + A.w + "×" + A.h + ", B " + B.w + "×" + B.h + tr("): no pixel comparison.");
     summary(); return;
   }
   const w = A.w, h = A.h, tol = +$("tol").value;
@@ -410,12 +411,12 @@ function summary() {
   const s = $("sum");
   $("statA").textContent = A.w ? A.w + "×" + A.h + " · " + A.mode.toUpperCase() : "";
   $("statB").textContent = B.w ? B.w + "×" + B.h + " · " + B.mode.toUpperCase() : "";
-  if (!diff.computed) { s.className = ""; s.textContent = "Waiting for both screens…"; $("statD").textContent = ""; return; }
-  if (!diff.sameSize) { s.className = "differs"; s.textContent = "Different screen sizes"; $("statD").textContent = ""; return; }
+  if (!diff.computed) { s.className = ""; s.textContent = tr("Waiting for both screens…"); $("statD").textContent = ""; return; }
+  if (!diff.sameSize) { s.className = "differs"; s.textContent = tr("Different screen sizes"); $("statD").textContent = ""; return; }
   s.className = diff.count ? "differs" : "same";
-  s.textContent = diff.count ? diff.count.toLocaleString() + " of " + diff.total.toLocaleString() + " pixels differ (" + diff.pct.toFixed(diff.pct < 1 ? 2 : 1) + "%)"
-    : "No pixel differs";
-  $("statD").textContent = diff.box ? "box " + diff.box.join(", ") : "";
+  s.textContent = diff.count ? diff.count.toLocaleString() + tr(" of ") + diff.total.toLocaleString() + tr(" pixels differ (") + diff.pct.toFixed(diff.pct < 1 ? 2 : 1) + "%)"
+    : tr("No pixel differs");
+  $("statD").textContent = diff.box ? tr("box ") + diff.box.join(", ") : "";
 }
 setInterval(() => { if (dirty) compute(); }, 100);
 for (const id of ["tol", "behind"]) $(id).onchange = compute;
@@ -543,7 +544,7 @@ $("fontscale").onchange = () => { state.fontscale = $("fontscale").value === "1"
 $("locale").value = state.locale;
 $("locale").onchange = () => {
   const v = $("locale").value.trim();
-  if (v && !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(v)) { log("locale: use a form such as fr or fr-FR"); return; }
+  if (v && !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(v)) { log(tr("locale: use a form such as fr or fr-FR")); return; }
   state.locale = v;
   sendAll("locale " + (v || "en-US"));
 };
@@ -557,12 +558,12 @@ function devices(current) {
 (async () => {
   const names = ["phone", "foldable", "tablet", "desktop", "tv", "watch", "watch-small", "watch-large"];
   try { for (const d of await (await fetch(base + withToken("api/devices"))).json()) names.push(d.name); } catch (e) { /* the built-in ones */ }
-  for (const n of names) $("device").add(new Option(n, n));
+  for (const n of names) $("device").add(new Option(deviceLabel(n), n));
   $("device").value = state.device || "phone";
 })();
 
 // ---------------------------------------------------------------- start
-if (ids.length !== 2 || !ids[0] || !ids[1]) { log("open /?compare=APP_A,APP_B"); for (const s of sides) s.say("Needs two app ids: /?compare=A,B"); }
+if (ids.length !== 2 || !ids[0] || !ids[1]) { log(tr("open /?compare=APP_A,APP_B")); for (const s of sides) s.say(tr("Needs two app ids: /?compare=A,B")); }
 else { fit(); startBoth(); }
 </script>
 </body>

@@ -29,6 +29,12 @@ apksim-link 0.109.0  ·  Apple 芯片 Mac
                                           这一次按需询问权限
   apksim-link --help                      查看帮助
 
+在浏览器中运行
+  执行 apksim-link serve，打开终端显示的网址，上传 APK 后点击「启动」。
+  网页跟随浏览器语言。地址末尾加 ?lang=zh 可使用简体中文，?lang=en 可使用英文。
+  设备语言单独设置，例如 ?lang=zh&locale=fr-FR 表示中文网页和法语设备。
+  查看中文帮助可执行 APKSIM_LANG=zh apksim-link serve --help。
+
 数据和兼容性
   选择记录在 ~/Library/Application Support/apksim-link/last-apk，仅记录路径。
   应用数据沿用同一 macOS 用户下 apksim 的默认数据目录。

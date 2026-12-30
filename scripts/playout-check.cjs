@@ -2,6 +2,10 @@
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const path = require("node:path");
+// 与服务端一致，先载入页面共用的语言脚本，再执行被测的页面代码。
+const language = require("node:fs").readFileSync(path.join(__dirname,
+  "../runtime/src/main/resources/dev/apksim/serve/language.js"), "utf8");
+
 const html = require("node:fs").readFileSync(path.join(__dirname,
   "../runtime/src/main/resources/dev/apksim/serve/serve.html"), "utf8");
 const page = html.split("<script>")[1].split("</script>")[0];
@@ -16,7 +20,7 @@ function tab(codec, rtt, enabled = true) {
     let live = true;
     return {n, timestamp, close() { assert(live, "closed twice"); live = false; closed++; }};
   }
-  const env = {
+  const env = { navigator: {language: "en"},
     now: () => time, performance: {now: () => time}, window: {},
     document: {hidden: false, addEventListener(name, fn) { change = fn; }},
     params: new URLSearchParams(enabled ? "" : "playout=0"),
@@ -35,7 +39,7 @@ function tab(codec, rtt, enabled = true) {
     EncodedVideoChunk: class { constructor(init) { Object.assign(this, init); } },
     Blob, createImageBitmap: async () => image(id),
   };
-  const api = vm.runInNewContext(frames + visibility + `
+  const api = vm.runInNewContext(language + frames + visibility + `
     mode = "${codec}"; bestRtt = ${rtt};
     ({receive: b => { onFrame(b, ws); return chain; }, stop: () => socketClosed(ws),
       sync: offset => {clockOffset = offset;}, stats: window.apksimStats})

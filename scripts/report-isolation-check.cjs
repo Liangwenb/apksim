@@ -3,6 +3,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+// 与服务端一致，先载入页面共用的语言脚本，再执行被测的页面代码。
+const language = require("node:fs").readFileSync(path.join(__dirname,
+  "../runtime/src/main/resources/dev/apksim/serve/language.js"), "utf8");
+
 const vm = require("node:vm");
 
 const serveHtml = fs.readFileSync(path.join(__dirname,
@@ -177,7 +181,7 @@ function makeTab({ token = "", embed = false, beamUrl = "http://127.0.0.1:41321"
 
   const base = "/sim/";
   const withToken = p => token ? p + (p.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token) : p;
-  const env = {
+  const env = { navigator: {language: "en"},
     $,
     document,
     window: windowObj,
@@ -269,7 +273,7 @@ function makeTab({ token = "", embed = false, beamUrl = "http://127.0.0.1:41321"
   };
 
   const api = vm.runInNewContext(
-    '"use strict";\n' + serveSlice + "\n" + reportJs +
+    '"use strict";\n' + language + serveSlice + "\n" + reportJs +
     "\n({ start, stop, openSocket, promote, onFrame, getWs: () => ws, getCanvasOwner: () => canvasOwner, getSessionKey: () => sessionKey })",
     env
   );
